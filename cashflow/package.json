@@ -1,0 +1,10 @@
+{
+  "name": "cashflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-currency (INR/GBP) personal-finance PWA. Static ES modules, no build step.",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test tests/*.test.js", "start": "node scripts/serve.mjs", "precache": "node scripts/gen-precache.mjs" },
+  "devDependencies": { "fake-indexeddb": "^6.0.0" }
+}

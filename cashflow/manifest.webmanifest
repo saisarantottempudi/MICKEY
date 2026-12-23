@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Cashflow",
+  "short_name": "Cashflow",
+  "description": "Multi-currency (INR/GBP) personal finance, on your device.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f1f4f2",
+  "theme_color": "#f1f4f2",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add an entry", "short_name": "Add", "description": "Record spending, income or a transfer", "url": "./#/add" },
+    { "name": "Can I afford this?", "short_name": "Afford?", "description": "Check a purchase against your forecast", "url": "./#/add?mode=afford" }
+  ]
+}

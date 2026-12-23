@@ -1,0 +1,143 @@
+/*
+  Design direction: "Bottle green & marigold"
+  ------------------------------------------------------------------
+  A calm, private money notebook for someone living between India and
+  the UK. Not a trading dashboard, not a spreadsheet.
+
+  Colour  Cool mist paper (#F1F4F2) and deep bottle-green ink (#0F2A24),
+          with one accent, bottle green (#17604D). Marigold (#E8A317) is
+          the single attention colour: it marks the lowest forecast
+          point, the buffer zone and anything due within a week. Brick
+          (#A8322A) is reserved for "below zero". Dark mode is forest
+          night (#0C1714) with soft jade (#7DDBB8), never neon.
+  Type    System stack only (offline, no web fonts). Figures use the
+          rounded system face (SF Pro Rounded on Apple) in a light
+          weight with tight tracking and tabular numerals; the currency
+          sign and minor units are set smaller and muted so the whole
+          amount reads at a glance. Labels are sentence case, never
+          tracked capitals.
+  Layout  The hero figure and the 90-day forecast sit directly on the
+          paper, left aligned, as one "horizon". Only grouped lists
+          (what I owe, the goal) get a surface. Phone: single column,
+          tab bar. Desk: sidebar + two columns.
+  Motion  150-200ms ease-out on state changes only (press, sheet, toast,
+          ring fill). Nothing animates on its own. Reduced motion = none.
+*/
+:root {
+  color-scheme: light dark;
+
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --tap: 44px;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-figures: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 180ms;
+
+  --sidebar-w: 248px;
+  --tabbar-h: 64px;
+  --content-max: 1120px;
+
+  --bg: #f1f4f2;
+  --surface: #ffffff;
+  --surface-2: #e6ece9;   /* pressed / segmented track */
+  --raised: #ffffff;      /* selected segment */
+  --text: #0f2a24;        /* 13.8:1 on --bg */
+  --muted: #4e615b;       /* 6.6:1 on --surface, 6.0:1 on --bg */
+  --border: #d5ddd9;
+  --field-border: #78877f; /* form-control boundaries: 3.4:1 on --bg, 3.8:1 on white */
+  --accent: #17604d;      /* 7.5:1 on white, 6.7:1 on --bg */
+  --accent-soft: rgb(23 96 77 / 10%);
+  --on-accent: #ffffff;   /* 7.5:1 on --accent */
+  --positive: #1a6f3f;    /* 6.3:1 on white, 4.5+ on its own 14% tint */
+  --warning: #8a5a00;     /* text-safe marigold, 5.9:1 on white */
+  --marigold: #e8a317;    /* decorative marks only, never text */
+  --marigold-soft: rgb(232 163 23 / 16%);
+  --danger: #a8322a;      /* 6.7:1 on white */
+  --shadow: 0 1px 2px rgb(15 42 36 / 6%), 0 8px 24px rgb(15 42 36 / 6%);
+  --shadow-lift: 0 2px 6px rgb(15 42 36 / 10%), 0 18px 48px rgb(15 42 36 / 16%);
+  --scrim: rgb(15 42 36 / 40%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1714;
+    --surface: #13221e;
+    --surface-2: #1c2f2a;
+    --raised: #2e4a42;
+    --text: #e7f0ec;      /* 15.7:1 on --bg */
+    --muted: #9db2aa;     /* 7.4:1 on --surface */
+    --border: #243a34;
+    --field-border: #668178; /* 4.3:1 on --bg, 3.9:1 on --surface */
+    --accent: #7ddbb8;    /* 10:1 on --surface */
+    --accent-soft: rgb(125 219 184 / 12%);
+    --on-accent: #062019; /* 10.3:1 on --accent */
+    --positive: #6ed69a;
+    --warning: #f2b84b;   /* 9.2:1 on --surface */
+    --marigold: #f2b84b;
+    --marigold-soft: rgb(242 184 75 / 16%);
+    --danger: #ff8a7a;    /* 7.2:1 on --surface */
+    --shadow: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-lift: 0 2px 8px rgb(0 0 0 / 40%), 0 24px 56px rgb(0 0 0 / 50%);
+    --scrim: rgb(0 0 0 / 55%);
+  }
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f1f4f2;
+  --surface: #ffffff;
+  --surface-2: #e6ece9;
+  --raised: #ffffff;
+  --text: #0f2a24;
+  --muted: #4e615b;
+  --border: #d5ddd9;
+  --field-border: #78877f;
+  --accent: #17604d;
+  --accent-soft: rgb(23 96 77 / 10%);
+  --on-accent: #ffffff;
+  --positive: #1a6f3f;
+  --warning: #8a5a00;
+  --marigold: #e8a317;
+  --marigold-soft: rgb(232 163 23 / 16%);
+  --danger: #a8322a;
+  --shadow: 0 1px 2px rgb(15 42 36 / 6%), 0 8px 24px rgb(15 42 36 / 6%);
+  --shadow-lift: 0 2px 6px rgb(15 42 36 / 10%), 0 18px 48px rgb(15 42 36 / 16%);
+  --scrim: rgb(15 42 36 / 40%);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1714;
+  --surface: #13221e;
+  --surface-2: #1c2f2a;
+  --raised: #2e4a42;
+  --text: #e7f0ec;
+  --muted: #9db2aa;
+  --border: #243a34;
+  --field-border: #668178;
+  --accent: #7ddbb8;
+  --accent-soft: rgb(125 219 184 / 12%);
+  --on-accent: #062019;
+  --positive: #6ed69a;
+  --warning: #f2b84b;
+  --marigold: #f2b84b;
+  --marigold-soft: rgb(242 184 75 / 16%);
+  --danger: #ff8a7a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-lift: 0 2px 8px rgb(0 0 0 / 40%), 0 24px 56px rgb(0 0 0 / 50%);
+  --scrim: rgb(0 0 0 / 55%);
+}
