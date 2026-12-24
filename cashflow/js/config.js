@@ -7,5 +7,5 @@
 // by design: it only identifies the project. Your data is protected by Row Level Security
 // (supabase/schema.sql) and your own email + password, which are typed into the app and never stored
 // here. Any URL that isn't https://<project-ref>.supabase.co is refused (js/sync-config.js).
-export const SUPABASE_URL = '';
-export const SUPABASE_ANON_KEY = '';
+export const SUPABASE_URL = 'https://zqhqcvnbokydhzfhkmsv.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_IZcGWJTluWeDLSAUyYbOFA_k5-YoGWY';
