@@ -4,13 +4,14 @@
   VIEW CONTRACT (every screen follows this; later tasks too)
   ----------------------------------------------------------
   - A screen is a module `js/ui/<name>.js` that exports `render(ctx)` and returns an HTMLElement.
-  - ctx = { store, navigate(hash), today, previous, sync, syncConfig }
+  - ctx = { store, navigate(hash), today, previous, sync, syncConfig, lock }
       store     the object from createStore(db); read `store.state`, call its mutations.
       navigate  navigate('#/accounts') changes route.
       today     today's local ISO date (YYYY-MM-DD), fixed for this render.
       previous  the hash shown before the current route in this session (e.g. '#/home'), or null
                 after a direct page load. Overlay routes (#/add) use it to go back on close.
       sync      the js/sync.js engine, or null when sync isn't configured (or still loading).
+      lock      the app PIN lock from js/ui/lock.js. Views are never rendered while it is locked.
       syncConfig resolveSyncConfig() result: {ok, ...} or {ok: false, reason: 'unset' | 'invalid'}.
   - render is called again from scratch on every store notification and on every hashchange, so
     views keep no state of their own beyond the DOM they return (keep transient UI state in module
@@ -103,6 +104,7 @@ const ICONS = {
   filter: 'M4 6h16M7 12h10M10 18h4',
   transfer: 'M4 8h14l-3.5-3.5M20 16H6l3.5 3.5',
   down: 'M6 9l6 6 6-6',
+  backspace: 'M9 5.5h11v13H9L3.5 12zM12 9.5l5 5M17 9.5l-5 5',
   habits: 'M4.5 5.5h15v14h-15zM4.5 9.5h15M8 13l1.5 1.5L12 12M8 17h.01M12 17h.01M16 17h.01M16 13.5h.01',
 };
 
@@ -228,8 +230,15 @@ export function chips({ label, labelledby, value, options, onChange, className =
   return group;
 }
 
+// ---------------------------------------------------------------- overlay host
+// Where sheets and toasts go: <body>, or, while the app is locked (js/ui/lock.js), the detached element
+// holding the app, so nothing can appear over the lock screen.
+let detachedHost = null;
+const overlayHost = () => detachedHost ?? document.body;
+export function setOverlayHost(el) { detachedHost = el; }
+
 // ---------------------------------------------------------------- sheet
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+export const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 let openCount = 0;
 const sheets = createSheetStack(); // Escape closes the topmost sheet wherever focus is
 let escapeWired = false;
@@ -289,7 +298,7 @@ export function openSheet(content, opts = {}) {
 
   root.addEventListener('keydown', onKey);
   window.addEventListener('hashchange', close); // route changes (incl. Back) close the sheet
-  document.body.append(root);
+  overlayHost().append(root);
   openCount++;
   sheets.push(close);
   document.documentElement.classList.add('scroll-locked');
@@ -310,9 +319,9 @@ let toastRegion;
  * Returns {focusAction()} to move focus to the action later (e.g. once a closing sheet has settled).
  */
 export function toast(msg, { timeout, action, focusAction = false, returnTo = null } = {}) {
-  if (!toastRegion || !document.contains(toastRegion)) {
+  if (!toastRegion || !overlayHost().contains(toastRegion)) {
     toastRegion = h('div', { class: 'toast-region', role: 'status', 'aria-live': 'polite' });
-    document.body.append(toastRegion);
+    overlayHost().append(toastRegion);
   }
   let gone = false;
   let remaining = timeout ?? (action ? 8000 : 3200);

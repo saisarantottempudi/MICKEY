@@ -2,11 +2,13 @@
 // confirmation). Validation is pure (backupSummary in settings-logic.js); the store does the writing.
 import { h, icon, openSheet, toast } from './dom.js';
 import { backupSummary, hasRealData } from '../settings-logic.js';
-import { uid, LAST_KEY } from './entry-sheet-parts.js';
-import { THEME_KEY } from './theme.js';
-import { importBlockedMessage, eraseThisDevice } from '../sync.js';
+import { uid } from './entry-sheet-parts.js';
+import { importBlockedMessage } from '../sync.js';
+import { eraseDevice } from './erase-device.js';
+import { eraseIntro } from './settings-vm.js';
+import { createPinVault } from '../pin.js';
 import { runExport, currentNudge, EXPORT_HINT } from './backup-export.js';
-import { DEVICE_KEYS, readDeviceLocal, removeDeviceLocal, storageStatus } from '../backup.js';
+import { DEVICE_KEYS, readDeviceLocal, storageStatus } from '../backup.js';
 
 const ERASE_WORD = 'ERASE';
 let importError = ''; // shown under Import until the next attempt; survives re-renders
@@ -165,16 +167,13 @@ export function openEraseSheet(store, sync = null) {
       if (busy) return;
       busy = true;
       // Local only: signs out of sync and forgets its session first; the cloud copy is untouched.
-      try { await eraseThisDevice(store, sync); } catch { busy = false; help.textContent = 'Couldn’t erase. Nothing was deleted. Try again.'; return; }
-      for (const k of [LAST_KEY, THEME_KEY]) { try { localStorage.removeItem(k); } catch { /* blocked: fine */ } }
-      removeDeviceLocal(DEVICE_KEYS.lastExportAt);
-      removeDeviceLocal(DEVICE_KEYS.snoozedUntil);
+      try { await eraseDevice(store, sync); } catch { busy = false; help.textContent = 'Couldn’t erase. Nothing was deleted. Try again.'; return; }
       close();
       location.hash = '#/home';
       toast('Everything on this device has been erased');
     },
   },
-  h('p', null, `This permanently deletes ${counts({ accounts: st.accounts.length, entries: st.entries.length, rules: st.rules.length, goals: st.goals.length })}, and your settings, from this device. There is no undo.`),
+  h('p', null, eraseIntro(counts({ accounts: st.accounts.length, entries: st.entries.length, rules: st.rules.length, goals: st.goals.length }), createPinVault().hasPin())),
   syncedHere && h('p', null, h('strong', null, 'This removes the data from this device only. Your cloud copy stays and will come back if you sign in again.')),
   h('p', { class: 'muted' }, syncedHere ? 'You’ll be signed out of sync on this device. To delete the cloud copy too, use the Supabase dashboard.' : 'Export a backup first if you might want any of it back.'),
   h('div', { class: 'field' }, h('label', { class: 'field-label', for: ids.input }, `Type ${ERASE_WORD} to confirm`), input, help),

@@ -6,6 +6,8 @@ import { today } from './format.js';
 import { h, icon, openSheet, toast } from './ui/dom.js';
 import { registerSW } from './sw-register.js';
 import { applyTheme } from './ui/theme.js';
+import { createLock } from './ui/lock.js';
+import { createRenderGate } from './render-gate.js';
 import { bufferMigration } from './settings-logic.js';
 import { ROUTES, MORE, parseRoute } from './routes.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
@@ -127,16 +129,11 @@ function errorPanel() {
 }
 
 function createRouter(store, main, extras) {
-  let token = 0;
   let previous = null; // hash before the current route, null after a direct load
   window.addEventListener('hashchange', (e) => {
     try { previous = new URL(e.oldURL).hash || '#/home'; } catch { previous = null; }
   });
-  async function render({ focus = false } = {}) {
-    const name = routeName();
-    const mine = ++token;
-    const mod = await loadView(name);
-    if (mine !== token) return; // a newer render started
+  function commit(name, mod, { focus = false }) {
     let view;
     try {
       if (mod.notFound) view = notFound();
@@ -158,9 +155,11 @@ function createRouter(store, main, extras) {
       window.scrollTo(0, 0);
     }
   }
-  // Never leave a rejected render unhandled (focus restore, markActive, a module promise...).
-  const safeRender = (opts) => render(opts).catch((e) => console.error('render failed', e));
-  return { render: safeRender };
+  return {
+    render: createRenderGate({
+      route: routeName, loadView, isLocked: extras.lock.locked, commit, onError: (e) => console.error('render failed', e),
+    }),
+  };
 }
 
 // ---------------------------------------------------------------- service worker
@@ -226,6 +225,13 @@ function versionChangedNotice() {
 async function boot() {
   const app = document.getElementById('app');
   let store;
+  let router;
+  const extras = { sync: null, syncConfig: resolveSyncConfig({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY }, location), lock: null };
+  // First of all: with a PIN set, only the lock screen is in the page. The rest of boot carries on
+  // behind it (data, sync), but no view is rendered until it is unlocked.
+  extras.lock = createLock({ getStore: () => store, getSync: () => extras.sync, onUnlock: () => router?.render() });
+  extras.lock.start();
+  extras.lock.subscribe(() => { if (routeName() === 'settings') router?.render(); });
   try {
     // Other tabs of the app share this IndexedDB: they are told about every write and reload (js/store.js).
     const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cashflow-store-changed') : null;
@@ -248,8 +254,7 @@ async function boot() {
   if (migrate) store.setSettings(migrate).catch((e) => console.warn('buffer migration failed', e));
   const { shell, main } = buildShell();
   app.replaceChildren(shell);
-  const extras = { sync: null, syncConfig: resolveSyncConfig({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY }, location) };
-  const router = createRouter(store, main, extras);
+  router = createRouter(store, main, extras);
   // Ask the browser not to evict our storage: at boot, and again once the first real account exists.
   const hasRealAccount = (s) => s.accounts.some((a) => !a.deletedAt && !a.isDemo);
   let hadRealAccount = hasRealAccount(store.state);

@@ -60,3 +60,9 @@ test('parseTxnQuery: account, category, from/to; junk ignored', () => {
   assert.deepEqual(parseTxnQuery('#/transactions?from=2027-02-01&to=2027-01-01'), {}); // reversed range dropped
   assert.deepEqual(parseTxnQuery('#/transactions?category=custom-pets%20x'), { categoryId: 'custom-pets x', kind: 'spend' });
 });
+
+test('eraseIntro mentions the app PIN only when one is set', async () => {
+  const { eraseIntro } = await import('../js/ui/settings-vm.js');
+  assert.equal(eraseIntro('2 accounts', false), 'This permanently deletes 2 accounts and your settings from this device. There is no undo.');
+  assert.equal(eraseIntro('2 accounts', true), 'This permanently deletes 2 accounts, your settings and the app PIN from this device. There is no undo.');
+});

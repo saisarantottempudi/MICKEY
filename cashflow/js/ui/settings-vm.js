@@ -14,6 +14,9 @@ const ordinal = (n) => {
   return `${n}${s}`;
 };
 
+/** First line of the "Erase all data?" sheet. what: "2 accounts, 5 entries ..." */
+export const eraseIntro = (what, hasPin) => `This permanently deletes ${what}${hasPin ? ', your settings and the app PIN' : ' and your settings'} from this device. There is no undo.`;
+
 export function cadenceText(rule) {
   if (rule.frequency === 'weekly') return `Weekly on ${fmt(rule.startDate, { weekday: 'long' })}s`;
   if (rule.frequency === 'yearly') return `Yearly on ${fmt(rule.startDate, { day: 'numeric', month: 'short' })}`;

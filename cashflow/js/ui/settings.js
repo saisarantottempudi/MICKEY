@@ -9,6 +9,7 @@ import { rulesViewModel } from './settings-vm.js';
 import { openBufferSheet, openRateSheet, openCategoriesSheet, openRulesSheet } from './settings-sheets.js';
 import { dataSection } from './settings-data.js';
 import { syncSection } from './settings-sync.js';
+import { securitySection } from './settings-security.js';
 
 export const APP_VERSION = '0.1.0';
 const fmtDate = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
@@ -47,6 +48,7 @@ export function render(ctx) {
         value: rulesText(store, today),
         onClick: () => openRulesSheet(store),
       })),
+    section('Security', 'set-security', securitySection(ctx)),
     section('Data', 'set-data', dataSection(ctx)),
     section('Sync', 'set-sync', syncSection(ctx)),
     section('About', 'set-about',

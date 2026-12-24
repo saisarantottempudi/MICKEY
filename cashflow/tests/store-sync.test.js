@@ -19,8 +19,8 @@ const fresh = async () => {
 const T = (d) => `2027-01-0${d}T00:00:00.000Z`;
 const acc = (id, o = {}) => ({ id, name: id, type: 'current', currency: 'GBP', openingBalance: 0, updatedAt: T(2), ...o });
 
-test('DEVICE_LOCAL_SETTINGS is the one list: rates is device-local', () => {
-  assert.deepEqual([...DEVICE_LOCAL_SETTINGS], ['rates']);
+test('DEVICE_LOCAL_SETTINGS is the one list: rates and the app PIN are device-local', () => {
+  assert.deepEqual([...DEVICE_LOCAL_SETTINGS], ['rates', 'pin', 'pinAttempts', 'pinAutoLock']);
 });
 
 test('applyRemoteMany: one commit and one notification for many records; returns applied count', async () => {

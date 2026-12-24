@@ -22,6 +22,8 @@ function trackedFiles() {
     .split('\0').filter((f) => f && !f.startsWith('node_modules/'));
 }
 
+const LIVE_URL = ['https://', 'sai' + 'saran' + 'totte' + 'mpudi', '.github.io/', 'MIC' + 'KEY', '/'].join('');
+
 /** The tracked files, or null ONLY when git itself is missing (ENOENT). Any other git failure throws. */
 export function filesOrNull(list = trackedFiles) {
   try { return list(); } catch (e) {
@@ -47,6 +49,8 @@ test('privacy: no tracked file contains a private term', (t) => {
     let text;
     try { text = readFileSync(`${ROOT}${f}`, 'utf8'); } catch { continue; } // deleted in the work tree
     if (text.includes('\0')) continue; // binary (icons)
+    // The README may name the live app address (the owner's chosen public URL); nothing else may.
+    if (f === 'README.md') text = text.split(LIVE_URL).join('');
     const lines = text.split('\n');
     for (const t of PRIVATE_TERMS) {
       const re = pattern(t);

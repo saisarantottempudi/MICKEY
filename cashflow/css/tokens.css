@@ -70,6 +70,13 @@
   --shadow: 0 1px 2px rgb(15 42 36 / 6%), 0 8px 24px rgb(15 42 36 / 6%);
   --shadow-lift: 0 2px 6px rgb(15 42 36 / 10%), 0 18px 48px rgb(15 42 36 / 16%);
   --scrim: rgb(15 42 36 / 40%);
+  /* Lock screen and background cover: the closed notebook, bottle green in both themes. */
+  --cover: #134a3c;
+  --cover-key: #1d5a4a;
+  --on-cover: #f3f8f5;
+  --cover-muted: #bfd5cc;
+  --cover-line: #84ab9c;
+  --cover-alert: #f6c25b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -93,6 +100,12 @@
     --shadow: 0 1px 2px rgb(0 0 0 / 40%);
     --shadow-lift: 0 2px 8px rgb(0 0 0 / 40%), 0 24px 56px rgb(0 0 0 / 50%);
     --scrim: rgb(0 0 0 / 55%);
+    --cover: #0f2a23;
+    --cover-key: #1a3b32;
+    --on-cover: #e7f0ec;
+    --cover-muted: #a9c0b7;
+    --cover-line: #6f9485;
+    --cover-alert: #f2b84b;
   }
 }
 
@@ -117,6 +130,12 @@
   --shadow: 0 1px 2px rgb(15 42 36 / 6%), 0 8px 24px rgb(15 42 36 / 6%);
   --shadow-lift: 0 2px 6px rgb(15 42 36 / 10%), 0 18px 48px rgb(15 42 36 / 16%);
   --scrim: rgb(15 42 36 / 40%);
+  --cover: #134a3c;
+  --cover-key: #1d5a4a;
+  --on-cover: #f3f8f5;
+  --cover-muted: #bfd5cc;
+  --cover-line: #84ab9c;
+  --cover-alert: #f6c25b;
 }
 
 [data-theme="dark"] {
@@ -140,4 +159,10 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-lift: 0 2px 8px rgb(0 0 0 / 40%), 0 24px 56px rgb(0 0 0 / 50%);
   --scrim: rgb(0 0 0 / 55%);
+  --cover: #0f2a23;
+  --cover-key: #1a3b32;
+  --on-cover: #e7f0ec;
+  --cover-muted: #a9c0b7;
+  --cover-line: #6f9485;
+  --cover-alert: #f2b84b;
 }

@@ -186,6 +186,8 @@
 .set-value .money { font-weight: 600; color: var(--text); }
 .set-value.warning .money { color: inherit; }
 .set-chev { color: var(--muted); }
+.set-note { margin: 0; padding: var(--space-3) var(--space-4); color: var(--muted); font-size: 0.8125rem; line-height: 1.5; }
+.set-note.warning { color: var(--warning); }
 .set-choice { display: grid; gap: var(--space-3); padding: var(--space-4); }
 .set-seg { width: 100%; }
 @media (min-width: 640px) {

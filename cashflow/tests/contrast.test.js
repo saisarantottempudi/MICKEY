@@ -87,6 +87,16 @@ for (const [name, t] of Object.entries(THEMES)) {
     check('selected segment (raised) vs track (surface-2) incl. field-border outline', c('field-border'), c('surface-2'), 3);
   });
 
+  test(`${name}: lock screen (closed notebook cover)`, () => {
+    for (const [bn, b] of [['cover', c('cover')], ['cover-key', c('cover-key')]]) {
+      check(`on-cover/${bn}`, c('on-cover'), b, 4.5);
+      check(`on-cover focus ring/${bn} (UI 3:1)`, c('on-cover'), b, 3);
+    }
+    check('cover-muted/cover (name, links)', c('cover-muted'), c('cover'), 4.5);
+    check('cover-alert/cover (wrong PIN, wait)', c('cover-alert'), c('cover'), 4.5);
+    check('cover-line/cover (empty dots, key outline, UI 3:1)', c('cover-line'), c('cover'), 3);
+  });
+
   test(`${name}: tinted pills, tags and chips (AA 4.5)`, () => {
     const accentSoft = (base) => over(c('accent-soft'), base);
     const marigoldSoft = (base) => over(c('marigold-soft'), base);

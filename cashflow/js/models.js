@@ -3,7 +3,9 @@ export const CURRENCIES = ['INR', 'GBP'];
 
 // Settings that belong to one device and never leave it: not synced, not exported, not imported.
 // The one list shared by the store (outbox/applyRemote/export), backup validation and sync.
-export const DEVICE_LOCAL_SETTINGS = Object.freeze(['rates']);
+// The app PIN (js/pin.js) is kept in localStorage, not in settings; its names are listed so that a
+// record carrying one is dropped everywhere too.
+export const DEVICE_LOCAL_SETTINGS = Object.freeze(['rates', 'pin', 'pinAttempts', 'pinAutoLock']);
 
 export const ACCOUNT_TYPES = ['current', 'savings', 'pot', 'deposit', 'credit_card', 'pay_later', 'cash', 'shared'];
 
