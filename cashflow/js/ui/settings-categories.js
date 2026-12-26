@@ -1,6 +1,7 @@
 // Categories sheet: rename any category, hide/show, add and delete custom spend categories. All rules
 // live in js/categories.js; changes are saved as the `categories` setting. The list repaints on store
 // notifications; name forms open in their own sheet so a repaint never wipes typing.
+import { animateRedraw } from '../motion.js';
 import { h, icon, chips, openSheet, toast } from './dom.js';
 import {
   categoriesFor, categoryConfig, addCategory, renameCategory, setCategoryHidden, deleteCategory, CATEGORY_GLYPHS, CATEGORY_MAX,
@@ -27,16 +28,16 @@ export function openCategoriesSheet(store) {
       if (r.kind === kind && r.categoryId) uses.set(r.categoryId, (uses.get(r.categoryId) ?? 0) + 1);
     }
     addBtn.hidden = kind !== 'spend';
-    host.replaceChildren(h('ul', { class: 'cat-list' }, categoriesFor(s, kind, { includeHidden: true }).map((c) => {
+    animateRedraw(host, () => host.replaceChildren(h('ul', { class: 'cat-list' }, categoriesFor(s, kind, { includeHidden: true }).map((c) => {
       const n = uses.get(c.id) ?? 0;
       const meta = [c.builtIn ? null : 'Yours', c.hidden ? 'Not in the Add sheet' : null, n ? `Used ${n} time${n > 1 ? 's' : ''}` : 'Not used yet']
         .filter(Boolean).join('. ');
-      return h('li', { class: ['cat-row', c.hidden && 'is-hidden'] },
+      return h('li', { class: ['cat-row', c.hidden && 'is-hidden'], dataset: { motion: `cat-${c.id}` } },
         h('span', { class: 'cat-ico', 'aria-hidden': 'true' }, c.icon),
         h('span', { class: 'cat-text' }, h('span', { class: 'cat-label' }, c.label, c.hidden && h('span', { class: 'tag' }, 'Hidden')), h('span', { class: 'cat-meta' }, meta)),
         h('span', { class: 'cat-actions' },
           h('button', {
-            type: 'button', class: 'icon-btn', 'aria-haspopup': 'dialog', dataset: { key: `ren-${c.id}` }, 'aria-label': `Rename ${c.label}`,
+            type: 'button', class: 'icon-btn expands', 'aria-haspopup': 'dialog', dataset: { key: `ren-${c.id}`, label: 'Rename' }, 'aria-label': `Rename ${c.label}`,
             onClick: () => openNameSheet(store, c),
           }, icon('edit', { size: 20 })),
           c.id !== 'other' && h('button', {
@@ -45,10 +46,10 @@ export function openCategoriesSheet(store) {
             onClick: () => toggleHidden(store, c),
           }, icon(c.hidden ? 'eyeOff' : 'eye', { size: 20 })),
           !c.builtIn && h('button', {
-            type: 'button', class: 'icon-btn is-danger', dataset: { key: `del-${c.id}` }, 'aria-label': `Delete ${c.label}`,
+            type: 'button', class: 'icon-btn is-danger expands', dataset: { key: `del-${c.id}`, label: 'Delete' }, 'aria-label': `Delete ${c.label}`,
             onClick: () => remove(store, c),
           }, icon('trash', { size: 20 }))));
-    })));
+    }))));
     if (focusKey) host.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
   }
 

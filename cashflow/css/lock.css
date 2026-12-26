@@ -20,7 +20,7 @@ html.is-locked { background: var(--cover); }
     calc(env(safe-area-inset-bottom) + var(--space-3))
     calc(env(safe-area-inset-left) + var(--space-4));
 }
-.lock-root:focus, .lock-pad:focus, .lock-panel-title:focus { outline: none; }
+.lock-root:focus:not(:focus-visible), .lock-pad:focus:not(:focus-visible), .lock-panel-title:focus:not(:focus-visible) { outline: none; }
 .lock-root > .lock-entry, .lock-root > .lock-panel { margin-block: auto; }
 
 .lock-name { margin: 0; color: var(--cover-muted); font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.01em; }
@@ -30,13 +30,13 @@ html.is-locked { background: var(--cover); }
   top: 0;
   right: calc(env(safe-area-inset-right) + clamp(20px, 7vw, 72px));
   width: 18px;
-  height: calc(env(safe-area-inset-top) + clamp(56px, 11dvh, 112px));
+  height: calc(env(safe-area-inset-top) + clamp(56px, 11svh, 112px));
   background: var(--marigold);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%);
 }
 
 /* ---------------------------------------------------------------- PIN entry */
-.lock-entry { display: grid; justify-items: center; gap: clamp(8px, 3dvh, 28px); width: 100%; }
+.lock-entry { display: grid; justify-items: center; gap: clamp(8px, 3svh, 28px); width: 100%; }
 .lock-head { display: grid; justify-items: center; gap: var(--space-4); width: 100%; }
 .lock-title { margin: 0; font-size: 1.375rem; font-weight: 650; }
 .lock-dots { display: flex; gap: 14px; }
@@ -46,7 +46,7 @@ html.is-locked { background: var(--cover); }
 .lock-msg.is-alert { color: var(--cover-alert); font-weight: 600; }
 
 .lock-keys { display: grid; justify-items: center; gap: var(--space-2); }
-.lock-pad { --key: clamp(52px, 10dvh, 76px); display: grid; grid-template-columns: repeat(3, var(--key)); gap: clamp(8px, 1.8dvh, 16px) clamp(16px, 5vw, 26px); }
+.lock-pad { --key: clamp(52px, 10svh, 76px); display: grid; grid-template-columns: repeat(3, var(--key)); gap: clamp(8px, 1.8svh, 16px) clamp(16px, 5vw, 26px); }
 .lock-key {
   display: grid;
   place-items: center;
@@ -105,7 +105,7 @@ html.is-locked { background: var(--cover); }
 /* ---------------------------------------------------------------- Settings > Security */
 .pin-input { max-width: 12rem; font-family: var(--font-figures); font-size: 1.375rem; letter-spacing: 0.3em; -webkit-text-security: disc; }
 .pin-input:disabled { background: var(--surface-2); color: var(--muted); }
-.pin-form:focus { outline: none; }
+.pin-form:focus:not(:focus-visible) { outline: none; }
 .pin-form .save-btn:disabled { opacity: 0.5; cursor: default; }
 .set-choice select.input { width: 100%; appearance: auto; }
 

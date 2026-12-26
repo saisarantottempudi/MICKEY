@@ -68,8 +68,9 @@ test('privacy: no tracked file contains a private term', (t) => {
     let text;
     try { text = readFileSync(`${ROOT}${f}`, 'utf8'); } catch { continue; } // deleted in the work tree
     if (text.includes('\0')) continue; // binary (icons)
-    // The README may name the live app address (the owner's chosen public URL); nothing else may.
-    if (f === 'README.md') text = text.split(LIVE_URL).join(' ');
+    // The README and the page's link-preview tags may name the live app address (the owner's chosen public
+    // URL); nothing else may.
+    if (f === 'README.md' || f === 'index.html') text = text.split(LIVE_URL).join(' ');
     const lines = withoutAppName(text, f).split('\n');
     for (const t of PRIVATE_TERMS) {
       if (hasTerm(t, f)) hits.push(`${f} (file name): ${t}`);

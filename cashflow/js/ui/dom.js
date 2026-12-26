@@ -297,6 +297,7 @@ export function openSheet(content, opts = {}) {
     root.removeEventListener('keydown', onKey);
     window.removeEventListener('hashchange', close);
     root.classList.remove('is-open');
+    root.classList.add('is-closing');
     const done = () => {
       // Restore focus only if nothing else claimed it meanwhile (e.g. a route change focused <main>).
       const active = document.activeElement;

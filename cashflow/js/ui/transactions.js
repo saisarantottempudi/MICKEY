@@ -191,7 +191,7 @@ function row(store, r, cur) {
   const edit = () => { const e = entry(); if (e) openAddEntry(store, { editEntry: e }); };
   const label = `${r.title}, ${r.amountDisplay}, ${r.subtitle}${r.note ? `, ${r.note}` : ''}`;
   const showConverted = r.currency !== cur;
-  return h('li', { class: 'txn-item' },
+  return h('li', { class: 'txn-item', dataset: { motion: `txn-${r.id}` } },
     h('button', { type: 'button', class: 'txn-row', 'aria-haspopup': 'dialog', 'aria-label': `Edit ${label}`, onClick: edit },
       h('span', { class: ['txn-icon', `is-${r.tone}`], 'aria-hidden': 'true' },
         r.icon ?? icon(r.title.startsWith('Pay bill') ? 'card' : 'transfer', { size: 20 })),

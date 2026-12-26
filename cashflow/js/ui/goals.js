@@ -53,7 +53,7 @@ function card(g, store) {
       ev.currentTarget.setAttribute('aria-expanded', String(now));
     },
   }, icon('chevron', { size: 18 }), 'Details');
-  return h('li', { class: ['goal-card', 'panel', `is-${g.status}`], 'aria-labelledby': titleId },
+  return h('li', { dataset: { motion: `goal-${g.id}` }, class: ['goal-card', 'panel', `is-${g.status}`], 'aria-labelledby': titleId },
     h('div', { class: 'goal-top' },
       ring(g.pct),
       h('div', { class: 'goal-text' },

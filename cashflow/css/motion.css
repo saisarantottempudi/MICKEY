@@ -1,0 +1,37 @@
+/* Movement (see js/motion.js). Only for people who haven't asked for less of it. */
+.main { position: relative; }
+.motion-ghost { position: absolute; margin: 0; pointer-events: none; list-style: none; z-index: 1; }
+.tab-mark { position: absolute; top: 0; left: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); pointer-events: none; }
+.tabbar > .tab-mark[hidden] { display: none; }
+.sheet-root.is-closing { pointer-events: none; }
+
+/* A button that shows its word only when pointed at or focused. */
+.icon-btn.expands { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: var(--tap); padding-inline: var(--space-2); }
+.expands::after { content: attr(data-label); display: inline-block; max-width: 0; overflow: hidden; white-space: nowrap; font-size: 0.8125rem; vertical-align: middle; }
+.expands:hover::after, .expands:focus-visible::after { max-width: 8em; padding-inline-start: var(--space-2); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Press: shrink, then spring back. */
+  .btn, .chip, .icon-btn, .tab, .book, .set-row, .tick-btn, .segmented button {
+    transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), translate 160ms var(--ease), background-color var(--dur) var(--ease);
+  }
+  .btn:active, .chip:active, .icon-btn:active, .tab:active, .tick-btn:active, .segmented button:active { transform: scale(0.92); transition-duration: 80ms; }
+  .book:active, .set-row:active { transform: scale(0.97); transition-duration: 80ms; }
+  .tab-mark { transition: transform 260ms var(--ease), width 260ms var(--ease); }
+  .expands::after { transition: max-width 220ms var(--ease), padding 220ms var(--ease); }
+}
+
+/* Light under the mouse. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .panel:hover, .task-card:hover, .habit-card:hover, .goal-card:hover {
+    background-image: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), var(--accent-soft) 0%, color-mix(in srgb, var(--accent-soft) 74%, transparent) 20%, color-mix(in srgb, var(--accent-soft) 38%, transparent) 40%, color-mix(in srgb, var(--accent-soft) 10%, transparent) 56%, transparent 70%);
+  }
+  .book:hover {
+    background:
+      radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--on-cover) 14%, transparent) 0%, color-mix(in srgb, var(--on-cover) 10%, transparent) 20%, color-mix(in srgb, var(--on-cover) 5%, transparent) 42%, transparent 70%),
+      linear-gradient(to right, var(--cover-key) var(--spine), var(--cover) var(--spine)) border-box;
+  }
+}
+
+/* Lists that show leaving rows need to hold them. */
+.rules-sheet > div, .cat-sheet > div { position: relative; }

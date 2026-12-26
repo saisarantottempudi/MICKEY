@@ -195,7 +195,7 @@
   min-height: 60px;
   padding: var(--space-2);
 }
-.owed-item + .owed-item { border-top: 1px solid var(--border); }
+.owed-item + .owed-item { margin-top: var(--space-2); }
 .owed-mark { width: 4px; height: 28px; border-radius: 2px; background: var(--border); }
 .owed-item.is-soon .owed-mark { background: var(--marigold); }
 .owed-item.is-overdue .owed-mark { background: var(--danger); }

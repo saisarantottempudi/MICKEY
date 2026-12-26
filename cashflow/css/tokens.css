@@ -21,7 +21,7 @@
           (what I owe, the goal) get a surface. Phone: single column,
           tab bar. Desk: sidebar + two columns.
   Motion  150-200ms ease-out on state changes only (press, sheet, toast,
-          ring fill). Nothing animates on its own. Reduced motion = none.
+          ring fill). Reduced motion = none.
 */
 :root {
   color-scheme: light dark;
@@ -106,8 +106,8 @@
     --marigold: #f2b84b;
     --marigold-soft: rgb(242 184 75 / 16%);
     --danger: #ff8a7a;    /* 7.2:1 on --surface */
-    --shadow: 0 1px 2px rgb(0 0 0 / 40%);
-    --shadow-lift: 0 2px 8px rgb(0 0 0 / 40%), 0 24px 56px rgb(0 0 0 / 50%);
+    --shadow: 0 1px 2px rgb(2 16 12 / 45%);
+    --shadow-lift: 0 2px 8px rgb(2 16 12 / 45%), 0 24px 56px rgb(2 16 12 / 55%);
     --scrim: rgb(0 0 0 / 55%);
     --cover: #0f2a23;
     --cover-key: #1a3b32;
@@ -181,8 +181,8 @@
   --marigold: #f2b84b;
   --marigold-soft: rgb(242 184 75 / 16%);
   --danger: #ff8a7a;
-  --shadow: 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-lift: 0 2px 8px rgb(0 0 0 / 40%), 0 24px 56px rgb(0 0 0 / 50%);
+  --shadow: 0 1px 2px rgb(2 16 12 / 45%);
+  --shadow-lift: 0 2px 8px rgb(2 16 12 / 45%), 0 24px 56px rgb(2 16 12 / 55%);
   --scrim: rgb(0 0 0 / 55%);
   --cover: #0f2a23;
   --cover-key: #1a3b32;

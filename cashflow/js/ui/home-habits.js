@@ -21,7 +21,7 @@ export function homeHabits(store, today) {
       vm.items.length > 0 && h('p', { class: 'section-meta' }, `${done} of ${vm.items.length} done`)),
     vm.items.length === 0
       ? h('p', { class: 'muted panel-empty' }, 'Nothing scheduled today.')
-      : h('ul', { class: 'hh-list' }, vm.items.map((i) => h('li', { class: 'hh-item' },
+      : h('ul', { class: 'hh-list' }, vm.items.map((i) => h('li', { class: 'hh-item', dataset: { motion: `hh-${i.id}` } },
         h('span', { class: 'habit-glyph is-small', 'aria-hidden': 'true' }, habitIcon(i.icon, { size: 18 })),
         h('span', { class: 'hh-text' }, h('span', { class: 'hh-name' }, i.name), h('span', { class: 'muted hh-streak' }, i.streakText)),
         i.kind === 'manual'

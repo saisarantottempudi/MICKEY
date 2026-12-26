@@ -140,7 +140,7 @@
 .habit-prompt p { margin: 0; flex: 1 1 12rem; }
 .hh-list { list-style: none; margin: var(--space-2) calc(var(--space-2) * -1) 0; padding: 0; }
 .hh-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-1) var(--space-2); }
-.hh-item + .hh-item { border-top: 1px solid var(--border); }
+.hh-item + .hh-item { margin-top: var(--space-2); }
 .hh-text { display: grid; min-width: 0; }
 .hh-name { font-weight: 600; overflow-wrap: anywhere; }
 .hh-streak { font-size: 0.8125rem; }

@@ -101,3 +101,16 @@ test('security: strangers flooding the address limit can’t lock out a working 
   });
   assert.equal(res.status, 200);
 });
+
+test('publish rules: a shared link has a title, description and preview picture', () => {
+  for (const tag of ['og:title', 'og:description', 'og:image', 'twitter:card']) assert.match(html, new RegExp(`(property|name)="${tag}" content="[^"]+"`), tag);
+  assert.ok(readFileSync(new URL('../icons/preview.png', import.meta.url)).length > 10000);
+});
+
+test('publish rules: no screen-height jumps, and the focus ring is never switched off', () => {
+  for (const f of ['base', 'sheet', 'entry', 'lock', 'launcher', 'calendar']) {
+    const css = read(`css/${f}.css`);
+    assert.doesNotMatch(css, /\d(dvh|vh)\b/, f);
+    for (const rule of css.match(/[^{}]*\{[^}]*outline:\s*(none|0)[^}]*\}/g) ?? []) assert.match(rule, /:not\(:focus-visible\)/, `${f}: ${rule.trim()}`);
+  }
+});

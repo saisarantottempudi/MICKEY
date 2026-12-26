@@ -129,7 +129,7 @@
 /* ---------------------------------------------------------------- sheets */
 .toggle-chips .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .toggle-chips .chip[aria-pressed="true"] .swatch { box-shadow: 0 0 0 2px var(--surface); }
-.toggle-chips .chip { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.toggle-chips .chip { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip .todo-prio { gap: 0; }
 .chip[aria-pressed="true"] .todo-prio, .chip[aria-checked="true"] .todo-prio { color: inherit; }
 .task-form .foot-actions .save-btn { flex: 1 1 100%; order: -1; }

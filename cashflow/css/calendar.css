@@ -72,7 +72,7 @@
 .cal-file .cal-warn { display: flex; gap: var(--space-2); color: var(--warning); font-size: 0.9375rem; }
 
 /* ---------------------------------------------------------------- the link (Settings > Calendar) */
-.cal-link:focus { outline: none; }
+.cal-link:focus:not(:focus-visible) { outline: none; }
 .cal-link > * + * { border-top: 1px solid var(--border); }
 .cal-link .set-row { width: 100%; }
 .cal-link > .cal-link-notes { padding: var(--space-2) var(--space-4) var(--space-4); }

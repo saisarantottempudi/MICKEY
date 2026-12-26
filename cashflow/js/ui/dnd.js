@@ -6,6 +6,7 @@
 // scrolls the page. Mouse: from anywhere on the card.
 // Nothing is written until the drop, and the page is not rebuilt during a drag (see holdRender in
 // board-view.js), so a sync landing halfway can't pull the card from under the finger.
+import { motionOn } from '../motion.js';
 import { h } from './dom.js';
 import { short } from './todos-text.js';
 
@@ -119,7 +120,13 @@ export function createDnd({ root, scroller, columns, titleOf, onMove, announce, 
     card.classList.add('is-lifted');
     if (was.at === state.at) return;
     const list = listOf(state.at.columnId);
+    const before = [...root.querySelectorAll('[data-task]')].filter((c) => c !== card).map((c) => [c, c.getBoundingClientRect?.().top]);
     list.insertBefore(marker, othersIn(list)[state.at.index] ?? null);
+    if (card.offsetHeight) marker.style.height = `${card.offsetHeight}px`; // a gap the size of the card
+    if (motionOn()) for (const [c, top] of before) {
+      const dy = top - c.getBoundingClientRect().top;
+      if (dy) c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+    }
     if (mode === 'key') marker.scrollIntoView?.({ block: 'center', inline: 'nearest' });
   }
   function clear() {

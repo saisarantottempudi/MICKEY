@@ -1,6 +1,7 @@
 // Settings sheets: safety buffer, exchange rate, repeating items (rules). Pure logic lives in
 // settings-logic.js / settings-vm.js; this file is DOM only. List sheets subscribe to the store and
 // repaint their list; forms open in their own sheet so a repaint never wipes typing.
+import { animateRedraw } from '../motion.js';
 import { h, icon, chips, openSheet, toast } from './dom.js';
 import { formatMoney, amountText, today as localToday } from '../format.js';
 import { FALLBACK_RATES } from '../fx.js';
@@ -149,22 +150,22 @@ export function openRulesSheet(store) {
   function paint() {
     const focusKey = document.activeElement?.dataset?.key;
     const rows = rulesViewModel(store.state, today);
-    list.replaceChildren(rows.length
-      ? h('ul', { class: 'rule-list' }, rows.map((r) => h('li', { class: ['rule-row', r.ended && 'is-ended'] },
+    animateRedraw(list, () => list.replaceChildren(rows.length
+      ? h('ul', { class: 'rule-list' }, rows.map((r) => h('li', { class: ['rule-row', r.ended && 'is-ended'], dataset: { motion: `rule-${r.id}` } },
         h('div', { class: 'rule-text' },
           h('p', { class: 'rule-title' }, r.title, h('span', { class: ['rule-amt', 'money', `tone-${r.kind}`] }, r.amountText)),
           h('p', { class: 'rule-meta' }, r.cadence, ', ', r.kind === 'transfer' ? `${r.accountName} → ${r.toAccountName}` : r.accountName),
           h('p', { class: 'rule-next' }, r.ended ? `Ended${r.endDate ? ` ${fmtDate(r.endDate)}` : ''}` : `Next ${fmtDate(r.nextDate)}${r.endDate ? `, ends ${fmtDate(r.endDate)}` : ''}`)),
         h('div', { class: 'rule-actions' },
           h('button', {
-            type: 'button', class: 'icon-btn', dataset: { key: `edit-${r.id}` }, 'aria-haspopup': 'dialog', 'aria-label': `Edit ${r.title}`,
+            type: 'button', class: 'icon-btn expands', dataset: { key: `edit-${r.id}`, label: 'Edit' }, 'aria-haspopup': 'dialog', 'aria-label': `Edit ${r.title}`,
             onClick: () => { const rec = store.state.rules.find((x) => x.id === r.id); if (rec) openRuleEdit(store, rec); },
           }, icon('edit', { size: 20 })),
           h('button', {
-            type: 'button', class: 'icon-btn is-danger', dataset: { key: `del-${r.id}` }, 'aria-label': `Delete ${r.title}`,
+            type: 'button', class: 'icon-btn is-danger expands', dataset: { key: `del-${r.id}`, label: 'Delete' }, 'aria-label': `Delete ${r.title}`,
             onClick: () => deleteRule(store, r, list),
           }, icon('trash', { size: 20 }))))))
-      : h('p', { class: 'muted panel-empty' }, 'Nothing repeats yet. When you add an entry, choose Repeats (weekly, monthly or yearly) and it shows up here.'));
+      : h('p', { class: 'muted panel-empty' }, 'Nothing repeats yet. When you add an entry, choose Repeats (weekly, monthly or yearly) and it shows up here.')));
     if (focusKey) list.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
   }
   const off = store.subscribe(paint);

@@ -85,7 +85,7 @@ function row(r, cur, store, today) {
     h('span', { class: ['acc-balance', r.balance < 0 && 'is-owed', shared && `dir-${r.direction}`] }, money(shown, r.currency)),
     showConverted && h('span', { class: 'acc-converted money' }, `≈ ${formatMoney(shared ? Math.abs(r.converted) : r.converted, cur)}`)));
 
-  return h('li', { class: 'acc-item' },
+  return h('li', { class: 'acc-item', dataset: { motion: `acc-${r.id}` } },
     main,
     r.utilisation != null && utilBar(r),
     r.dueDate && r.type === 'credit_card' && duePill(r, today),

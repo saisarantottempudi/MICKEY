@@ -143,6 +143,6 @@ li.todo-none { border-top: 1px solid var(--border); padding-left: 0; }
 .todo-form select.input { appearance: auto; }
 .arch-list { margin: 0; padding: 0; list-style: none; }
 .arch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 64px; }
-.arch-row + .arch-row { border-top: 1px solid var(--border); }
+.arch-row + .arch-row { margin-top: var(--space-2); }
 .arch-name { display: grid; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .arch-name .muted { font-size: 0.8125rem; font-weight: 400; }

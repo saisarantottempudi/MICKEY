@@ -76,7 +76,7 @@ function card(c, store, today) {
   const ticked = st.tickedToday;
   const isManual = c.kind === 'manual';
   const open = () => { const rec = store.state.habits.find((x) => x.id === c.id); if (rec) openHabitDetail(store, rec); };
-  return h('li', { class: ['habit-card', 'panel', c.archived && 'is-archived'], 'aria-labelledby': titleId },
+  return h('li', { dataset: { motion: `habit-${c.id}` }, class: ['habit-card', 'panel', c.archived && 'is-archived'], 'aria-labelledby': titleId },
     h('div', { class: 'habit-top' },
       h('span', { class: 'habit-glyph', 'aria-hidden': 'true' }, habitIcon(c.icon, { size: 22 })),
       h('div', { class: 'habit-title' },

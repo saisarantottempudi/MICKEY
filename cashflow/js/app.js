@@ -1,4 +1,5 @@
 // Bootstrap + router only. Views follow the contract documented at the top of js/ui/dom.js.
+import { snapshot, play, slide, navDirection, startMotion, moveTabIndicator } from './motion.js';
 import { openDb } from './db.js';
 import { createStore } from './store.js';
 import { refreshRates } from './rates-refresh.js';
@@ -64,6 +65,7 @@ function buildShell() {
     h('a', { href: '#/add', class: 'tab tab-add', dataset: { route: 'add' }, 'aria-label': 'Add' },
       h('span', { class: 'tab-add-disc' }, icon('plus'))),
     navLink('accounts', 'tab'),
+    h('span', { class: 'tab-mark', 'aria-hidden': 'true', hidden: true }),
     h('button', { type: 'button', class: 'tab', dataset: { route: 'more' }, onClick: openMore, 'aria-haspopup': 'dialog' },
       icon('more'), h('span', null, 'More')));
   // Skip link: first Tab stop. Hash routing owns location.hash, so it focuses <main> without navigating.
@@ -165,6 +167,8 @@ function createRouter(store, { main, setChrome, rebuilt }, extras) {
   // The stamp also changes with the time of day, so the launcher's greeting moves on in an app left open.
   const stamp = () => `${today()} ${slotOf(new Date().getHours()).key}`;
   const dayWatch = createDayWatch({ render: () => render(), today: stamp });
+  let shown = null; // route on screen
+  startMotion();
   let previous = null; // hash before the current route, null after a direct load
   window.addEventListener('hashchange', (e) => {
     try { previous = new URL(e.oldURL).hash || '#/'; } catch { previous = null; }
@@ -186,9 +190,14 @@ function createRouter(store, { main, setChrome, rebuilt }, extras) {
     }
     const refocus = focus ? null : rebuilt.map(focusKey).find(Boolean);
     setChrome(name, extra);
+    const before = shown === name ? snapshot(main) : null;
     main.replaceChildren(view);
     if (refocus) restoreFocus(refocus);
     markActive(name);
+    moveTabIndicator(document.querySelector('.tabbar'));
+    play(main, before);
+    slide(main, navDirection(shown, name));
+    shown = name;
     document.title = documentTitle(name);
     if (focus) {
       // A route that opened a sheet (#/add) keeps focus inside it; otherwise focus the new screen.

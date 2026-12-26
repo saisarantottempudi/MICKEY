@@ -73,7 +73,7 @@ function gutter(date, today, late) {
 
 function row(ctx, i, nextId) {
   const { store } = ctx;
-  return h('li', { class: 'todo-row' },
+  return h('li', { class: 'todo-row', dataset: { motion: `todo-${i.id}` } },
     h('button', { type: 'button', class: 'tick-btn is-small', id: `tick-${i.id}`, 'aria-label': `Mark done: ${i.title}`, onClick: () => completeTask(store, i, nextId) },
       h('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true', class: 'tick-mark' },
         h('circle', { class: 'tick-ring', cx: 12, cy: 12, r: 10 }), h('path', { class: 'tick-check', d: 'M7.5 12.5l3 3 6-6.5' }))),
