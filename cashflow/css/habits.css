@@ -132,17 +132,5 @@
 .day-btn:disabled { border-style: dotted; color: var(--muted); background: transparent; cursor: not-allowed; }
 .habit-detail .foot-actions { display: flex; justify-content: flex-end; }
 
-/* ---- Home */
-.habit-prompt {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-1); color: var(--muted); font-size: 0.9375rem;
-}
-.habit-prompt p { margin: 0; flex: 1 1 12rem; }
-.hh-list { list-style: none; margin: var(--space-2) calc(var(--space-2) * -1) 0; padding: 0; }
-.hh-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-1) var(--space-2); }
-.hh-item + .hh-item { margin-top: var(--space-2); }
-.hh-text { display: grid; min-width: 0; }
-.hh-name { font-weight: 600; overflow-wrap: anywhere; }
-.hh-streak { font-size: 0.8125rem; }
 .panel-link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--tap); margin-top: var(--space-2); color: var(--accent); font-weight: 600; text-decoration: none; }
 .panel-link:hover { text-decoration: underline; }

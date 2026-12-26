@@ -2,7 +2,7 @@
 // all form state in the sheet's closure (store notifications re-render <main>, never this sheet).
 // Adding: pick a type first (icon + one line), then only that type's fields. Editing: fields only.
 import { h, icon, chips, openSheet, toast } from './dom.js';
-import { instalmentPaid, entriesAsOf } from '../ledger.js';
+import { instalmentLive, instalmentPaid, entriesAsOf } from '../ledger.js';
 import { accountFromForm, editPatch, accountDependents, maturesToOptions, ACCOUNT_TYPE_INFO, NAME_MAX } from './account-form.js';
 import { addMonths, amountText, parseAmount, formatMoney, symbolMismatch, today as localToday } from '../format.js';
 import { uid, refocusOpener } from './entry-sheet-parts.js';
@@ -56,10 +56,13 @@ function accountForm(store, existing0, type, close, back) {
   // today like the Accounts list. Rows show the effective state; a row whose paying entry is still live
   // keeps its link on save (so editing that entry back up re-pays it), and accountFromForm moves the
   // opening balance by the change in the EFFECTIVE unpaid total (isPaid).
-  const existing = existing0;
   const asOf = entriesAsOf(store.state.entries, localToday());
   const isPaid = (i) => instalmentPaid(existing0, i, asOf);
   const liveIds = new Set(store.state.entries.filter((e) => !e.deletedAt).map((e) => e.id));
+  // Instalments of a deleted purchase are gone as far as this form is concerned.
+  const existing = existing0?.instalments
+    ? { ...existing0, instalments: existing0.instalments.filter((i) => instalmentLive(existing0, i, store.state.entries)) }
+    : existing0;
   const info = ACCOUNT_TYPE_INFO.find((t) => t.type === type);
   const editing = !!existing;
   const hasEntries = editing && accountDependents(store.state, existing.id).entries > 0;
@@ -68,7 +71,7 @@ function accountForm(store, existing0, type, close, back) {
     instalments: existing?.instalments?.length
       ? existing.instalments.map((i) => ({
         id: i.id, dueDate: i.dueDate, amountText: amountText(i.amount), paid: isPaid(i), key: uid('inst'),
-        paidBy: i.paidBy, linked: !!(i.paid && i.paidBy && liveIds.has(i.paidBy)),
+        paidBy: i.paidBy, payFromId: i.payFromId, entryId: i.entryId, linked: !!(i.paid && i.paidBy && liveIds.has(i.paidBy)),
       }))
       : [{ dueDate: addMonths(localToday(), 1), amountText: '', paid: false, key: uid('inst') }],
   };
@@ -334,7 +337,7 @@ function accountForm(store, existing0, type, close, back) {
     type, name: nameInput.value, currency: s.currency, openingText: openingInput.value,
     rateText: fields.rate?.value, creditLimitText: limit?.value, statementDay: statementDay?.value, dueDay: dueDay?.value,
     maturityDate: maturity?.value, maturesToAccountId: maturesTo?.value, parentId: parentSelect?.value,
-    instalments: s.instalments.map(({ id, dueDate, amountText: t, paid, paidBy, linked }) => ({ id, dueDate, amountText: t, paid: paid || !!linked, paidBy })),
+    instalments: s.instalments.map(({ id, dueDate, amountText: t, paid, paidBy, payFromId, entryId, linked }) => ({ id, dueDate, amountText: t, paid: paid || !!linked, paidBy, payFromId, entryId })),
     hidden: hiddenBox ? hiddenBox.checked : false,
     direction: s.direction, settleBy: settleBy?.value,
   });

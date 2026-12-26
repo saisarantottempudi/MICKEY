@@ -16,7 +16,7 @@ export const ROUTES = {
 };
 /** Pages that belong to no module. */
 export const LEGAL = ['privacy', 'cookies', 'terms'];
-export const MORE = ['insights', 'goals', 'habits', 'settings'];
+export const MORE = ['insights', 'goals', 'settings'];
 
 /** The modules behind the launcher's three tiles, and the routes each one owns. */
 export const MODULES = {

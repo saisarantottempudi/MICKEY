@@ -324,3 +324,8 @@
 .shared-help { margin-top: calc(-1 * var(--space-2)); }
 .shared-help[hidden] { display: none; }
 @media (max-width: 360px) { .split-pair { grid-template-columns: 1fr; } }
+
+/* Pay-later plan */
+.pay-plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.pay-plan[hidden] { display: none; }
+.pay-plan .field { grid-template-columns: minmax(0, 1fr); min-width: 0; }

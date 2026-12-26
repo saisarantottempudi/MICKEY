@@ -4,7 +4,6 @@ import { forecastChart } from './chart.js';
 import { homeViewModel, forecastTableRows } from './home-vm.js';
 import { openAfford } from './afford.js';
 import { backupBanner } from './backup-export.js';
-import { homeHabits } from './home-habits.js';
 import { overviewViewModel } from './overview-vm.js';
 import { payInstalment } from './account-detail.js';
 import { formatMoney } from '../format.js';
@@ -55,8 +54,7 @@ function dashboard({ store, navigate, today }, vm, rates) {
     forecast(vm, cur),
     spent(more.where, cur),
     goal(vm, navigate),
-    latest(more.latest),
-    homeHabits(store, today));
+    latest(more.latest));
 }
 
 /** One plain sentence: what today allows, what is due next, and the net worth under it. */
@@ -259,7 +257,7 @@ function upcoming(store, bills, cur) {
       h('span', { class: 'owed-mark', 'aria-hidden': 'true' }),
       h('div', { class: 'owed-text' },
         h('span', { class: 'owed-name' }, b.name),
-        h('span', { class: 'owed-when' }, relativeDue(b.days), h('span', { class: 'muted' }, `, ${shortDate(b.date)}`))),
+        h('span', { class: 'owed-when' }, relativeDue(b.days), h('span', { class: 'muted' }, `, ${shortDate(b.date)}${b.fromName ? `, from ${b.fromName}` : ''}`))),
       h('div', { class: 'owed-end' },
         h('span', { class: 'owed-amount money' }, formatMoney(b.amount, cur)),
         b.payAccountId && h('button', {

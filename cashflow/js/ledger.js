@@ -67,7 +67,8 @@ export function amountsOwed(accounts, entries, todayIso, allEntries = entries) {
       if (bal < 0 && a.dueDay) out.push({ accountId: a.id, amount: -bal, dueDate: nextDueDate(a.dueDay, todayIso) });
     } else if (a.type === 'pay_later') {
       for (const i of a.instalments ?? []) {
-        if (!instalmentPaid(a, i, allEntries)) out.push({ accountId: a.id, amount: i.amount, dueDate: i.dueDate });
+        if (!instalmentLive(a, i, allEntries) || instalmentPaid(a, i, allEntries)) continue;
+        out.push({ accountId: a.id, amount: i.amount, dueDate: i.dueDate, ...(i.payFromId ? { payFromId: i.payFromId } : {}) });
       }
     } else if (a.type === 'shared' && a.settleBy) {
       const bal = accountBalance(a, entries);
@@ -89,6 +90,14 @@ export function instalmentSettledBy(account, instalment, saved) {
   else if (!saved.currency || saved.currency === account.currency) received = saved.amount;
   else return false;
   return Number.isFinite(received) && received >= instalment.amount;
+}
+
+/**
+ * An instalment made by a purchase (entryId) exists only while that purchase is live on this account, so
+ * deleting or undoing the purchase takes its payments with it. Hand-entered instalments always count.
+ */
+export function instalmentLive(account, inst, entries) {
+  return !inst?.entryId || (entries ?? []).some((e) => e.id === inst.entryId && !e.deletedAt && e.accountId === account.id);
 }
 
 /**

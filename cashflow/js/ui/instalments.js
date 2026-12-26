@@ -1,7 +1,7 @@
 // Pay-later instalments: stable ids, "does this payment settle it?", and marking paid / unpaid.
 // Pure except markInstalment, which takes the store as a parameter. Paid state is derived:
 // instalmentPaid / effectiveInstalments in js/ledger.js.
-import { instalmentPaid } from '../ledger.js';
+import { instalmentLive, instalmentPaid } from '../ledger.js';
 
 /** Short random id for an instalment (stable across edits and reordering). */
 export function newInstalmentId() {
@@ -20,7 +20,7 @@ const byDue = (a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 
 
 /** The (effectively) unpaid instalment due first (ties keep list order), or null. */
 export function earliestUnpaid(account, entries = []) {
-  const unpaid = (account?.instalments ?? []).filter((i) => !instalmentPaid(account, i, entries));
+  const unpaid = (account?.instalments ?? []).filter((i) => instalmentLive(account, i, entries) && !instalmentPaid(account, i, entries));
   return unpaid.length ? [...unpaid].sort(byDue)[0] : null;
 }
 

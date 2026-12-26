@@ -9,9 +9,10 @@ import { isLiability, isShared } from '../models.js';
 import { splitFromForm } from '../split.js';
 import { createSplitPanel, sharedFlowHelp, splitSavedToast } from './split-panel.js';
 import { categoriesFor, findCategory } from '../categories.js';
-import { amountOrNull, addDays, amountText, today as localToday } from '../format.js';
+import { amountOrNull, addDays, addMonths, amountText, formatMoney, today as localToday } from '../format.js';
 import { amountEchoFor } from './amount-echo.js';
 import { receivedField } from './received-field.js';
+import { PART_OPTIONS, payFromAccounts, planFromForm } from './pay-plan.js';
 import {
   SYMBOL, STORE_ERRORS, readLast, writeLast, fmtDate, visibleAccounts, savedMessage, deleteEntryWithUndo, emptyBody, uid,
   offerInstalmentPaid, clearSettledSettleBy,
@@ -91,6 +92,9 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     date: preset.date ?? today,
     day: preset.date ? null : 'today', // 'today' | 'yesterday' as chosen; null: a date of its own
     repeat: 'never',
+    parts: 1,
+    payFromId: null,
+    firstDate: null, // null: a month after the purchase
   };
   // "Pay bill" into a card that was also the last-used account: pay from spending money instead.
   if (s.toAccountId && s.accountId === s.toAccountId) {
@@ -119,7 +123,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
   const amountInput = h('input', {
     id: ids.amount, class: 'amount-input', type: 'text', inputmode: 'decimal', autocomplete: 'off',
     enterkeyhint: 'done', placeholder: '0.00', autofocus: true, 'aria-label': 'Amount',
-    onInput: () => { clearError(); paintReceived(); paintSplit(); },
+    onInput: () => { clearError(); paintReceived(); paintSplit(); paintPlan(); },
   });
   describe(amountInput);
   if (preset.amountText) amountInput.value = preset.amountText;
@@ -140,7 +144,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     onChange: (id) => {
       s.accountId = id;
       if (s.toAccountId === id) { s.toAccountId = null; toGroup.set(null); }
-      clearError(); paintCurrency(); paintReceived(); paintBill(); paintSplit(); paintSharedHelp(); paintRepeatVisibility(); amountEchoEl.update();
+      clearError(); paintCurrency(); paintReceived(); paintBill(); paintSplit(); paintSharedHelp(); paintPlan(); paintRepeatVisibility(); amountEchoEl.update();
       requestAnimationFrame(() => toGroup.reveal());
     },
   });
@@ -170,7 +174,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
   // ---- date
   const dateInput = h('input', {
     id: ids.date, class: 'input', type: 'date', value: s.date,
-    onInput: () => { s.date = dateInput.value; s.day = null; dayGroup.set(dayValue()); clearError(); paintRepeatHelp(); },
+    onInput: () => { s.date = dateInput.value; s.day = null; dayGroup.set(dayValue()); clearError(); paintRepeatHelp(); paintPlan(); },
   });
   describe(dateInput);
   const dayValue = () => (s.date === today ? 'today' : s.date === addDays(today, -1) ? 'yesterday' : null);
@@ -183,6 +187,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     if (s.day) { s.date = s.day === 'yesterday' ? addDays(today, -1) : today; dateInput.value = s.date; }
     dayGroup.set(dayValue());
     paintRepeatHelp();
+    paintPlan();
   }
   /** Before saving: Today and Yesterday mean what they mean now, if midnight passed with the sheet open. */
   function catchUp() {
@@ -222,6 +227,54 @@ export function openAddEntry(store, preset = {}, opts = {}) {
   // When the paying or receiving account is a shared one, say what that does to the balance.
   const sharedHelp = h('p', { class: 'field-help shared-help' });
 
+  // ---- pay-later plan: one payment or shares, and which card or account repays it (pay-plan.js)
+  const partsLabelId = uid('add-parts');
+  const payFromLabelId = uid('add-payfrom');
+  const firstId = uid('add-first');
+  const partsGroup = chips({
+    labelledby: partsLabelId, value: s.parts, className: 'chip-scroll',
+    options: PART_OPTIONS.map((n) => ({ value: n, label: n === 1 ? 'Single payment' : `${n} shares` })),
+    onChange: (n) => { s.parts = n; clearError(); paintPlan(); },
+  });
+  const payFromHolder = h('div');
+  let payFromGroup = null;
+  const firstInput = h('input', { id: firstId, class: 'input', type: 'date', onInput: () => { s.firstDate = firstInput.value; clearError(); paintPlan(); } });
+  describe(firstInput);
+  const planHelp = h('p', { class: 'field-help', 'aria-live': 'polite' });
+  const planBlock = h('div', { class: 'pay-plan' });
+  // Filled only for a pay-later purchase, so an ordinary entry has no second date field.
+  const planFields = [
+    h('div', { class: 'field' }, h('p', { id: partsLabelId, class: 'field-label' }, 'How will you pay it back?'), partsGroup),
+    h('div', { class: 'field' }, h('p', { id: payFromLabelId, class: 'field-label' }, 'Charged to'), payFromHolder),
+    h('div', { class: 'field' }, h('label', { class: 'field-label', for: firstId }, 'First payment on'), firstInput, planHelp),
+  ];
+  const onPayLater = () => !edit && s.kind === 'spend' && byId.get(s.accountId)?.type === 'pay_later';
+  const firstDate = () => s.firstDate ?? (/^\d{4}-\d{2}-\d{2}$/.test(s.date) ? addMonths(s.date, 1) : '');
+  let payFromCurrency = null;
+  function paintPlan() {
+    planBlock.hidden = !onPayLater();
+    if (planBlock.hidden) { planBlock.replaceChildren(); return; }
+    if (!planBlock.firstChild) planBlock.replaceChildren(...planFields);
+    const cur = byId.get(s.accountId).currency;
+    if (payFromCurrency !== cur) {
+      payFromCurrency = cur;
+      const list = payFromAccounts(accounts, cur);
+      if (!list.some((a) => a.id === s.payFromId)) s.payFromId = null;
+      payFromGroup = chips({
+        labelledby: payFromLabelId, value: s.payFromId, className: 'chip-scroll',
+        options: list.map((a) => ({ value: a.id, label: a.name, icon: SYMBOL[a.currency] ?? a.currency })),
+        onChange: (id) => { s.payFromId = id; clearError(); },
+      });
+      describe(payFromGroup);
+      payFromHolder.replaceChildren(list.length ? payFromGroup : h('p', { class: 'field-help' }, 'Add a card or bank account first.'));
+    }
+    firstInput.value = firstDate();
+    const total = totalOf(amountInput.value, cur);
+    const share = total ? Math.floor(total / s.parts) : 0;
+    planHelp.textContent = !total || s.parts === 1 ? ''
+      : `${s.parts} monthly payments of ${formatMoney(share, cur)}${total % s.parts ? `, the first ${formatMoney(share + (total % s.parts), cur)}` : ''}.`;
+  }
+
   // ---- error + save
   const errText = h('span');
   const errBox = h('p', { id: ids.err, class: 'form-error', 'aria-live': 'polite' }, errText);
@@ -240,7 +293,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
   const form = h('form', { class: 'entry-form', novalidate: true, onSubmit: (e) => { e.preventDefault(); save(); } },
     kindGroup,
     h('div', { class: 'amount-field' }, amountRow, amountEchoEl),
-    fromBlock, toBlock, sharedHelp, recv.block, catBlock, !edit && sharedAccounts.length > 0 && split.block, dateBlock, noteBlock, !edit && repeatBlock,
+    fromBlock, planBlock, toBlock, sharedHelp, recv.block, catBlock, !edit && sharedAccounts.length > 0 && split.block, dateBlock, noteBlock, !edit && repeatBlock,
     h('div', { class: ['form-foot', edit && 'has-delete'] }, errBox, h('div', { class: 'foot-actions' }, deleteBtn, saveBtn)));
 
   // ---------------------------------------------------------------- painting (in place)
@@ -308,7 +361,10 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     split.paint({ available: splitAvailable(), total: totalOf(amountInput.value, acct(s.accountId)?.currency), currency: acct(s.accountId)?.currency });
   }
   function paintRepeatVisibility() {
-    if (!edit) repeatBlock.hidden = splitting();
+    if (edit) return;
+    // A pay-later purchase has its own schedule, so it doesn't also repeat.
+    if (onPayLater() && s.repeat !== 'never') { s.repeat = 'never'; repeatGroup.set('never'); paintRepeat(); }
+    repeatBlock.hidden = splitting() || onPayLater();
   }
   function paintSharedHelp() {
     const text = sharedFlowHelp(s.kind, acct(s.accountId), s.kind === 'transfer' ? acct(s.toAccountId) : null);
@@ -327,7 +383,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     fromLabel.textContent = transfer ? 'From' : s.kind === 'income' ? 'Paid into' : 'Paid from';
     toBlock.hidden = !transfer;
     noteInput.placeholder = transfer ? 'Optional reference' : s.kind === 'income' ? 'Who paid you?' : 'What was it for?';
-    paintCategories(); paintReceived(); paintBill(); paintSplit(); paintSharedHelp(); paintRepeatVisibility();
+    paintCategories(); paintReceived(); paintBill(); paintSplit(); paintSharedHelp(); paintPlan(); paintRepeatVisibility();
     if (transfer) requestAnimationFrame(() => { fromGroup.reveal(); toGroup.reveal(); });
   }
 
@@ -335,11 +391,13 @@ export function openAddEntry(store, preset = {}, opts = {}) {
   const fieldEl = {
     amount: amountInput, account: fromGroup, toAccount: toGroup, toAmount: recvInput, date: dateInput, endDate: endInput,
     ...split.fields,
+    firstDate: firstInput,
+    get payFrom() { return payFromGroup; },
   };
   function clearError() {
     errText.textContent = '';
     errBox.classList.remove('is-shown');
-    for (const el of Object.values(fieldEl)) el.removeAttribute('aria-invalid');
+    for (const el of Object.values(fieldEl)) el?.removeAttribute('aria-invalid');
   }
   function showError(message, field) {
     clearError();
@@ -371,7 +429,13 @@ export function openAddEntry(store, preset = {}, opts = {}) {
       // Validate against live accounts at save time: one may have been removed while the sheet was open.
       const { accounts: accs, settings } = store.state;
       rec = isRule ? ruleFromForm(collect(), accs, settings) : entryFromForm(collect(), accs, settings);
+      if (onPayLater()) planFor(rec.amount, 'check'); // validate before anything is written
+      const planned = edit && accs.find((a) => a.id === edit.accountId)?.instalments?.some((i) => i.entryId === edit.id);
+      if (planned && (rec.amount !== edit.amount || rec.accountId !== edit.accountId)) {
+        throw Object.assign(new Error('This purchase has a payment plan. Delete it and add it again to change the amount or account.'), { field: 'amount' });
+      }
     } catch (e) { showError(e.message, e.field); return; }
+    const plan = onPayLater();
     const saved = await write(() => {
       if (!edit) return isRule ? store.addRule(rec) : store.addEntry(rec);
       return store.updateEntry(edit.id, { ...Object.fromEntries(ENTRY_OPTIONAL.map((k) => [k, undefined])), ...rec });
@@ -379,6 +443,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     if (!saved) return;
     if (!edit) writeLast(rec.accountId);
     close();
+    if (plan) await savePlan(saved, saved.amount);
     try { preset.onSaved?.(saved); } catch (e) { console.error('onSaved failed', e); }
     // A settle-up that brought a shared account to exactly 0: its past settle-by date is cleared.
     const settled = isRule ? null : await clearSettledSettleBy(store, saved);
@@ -397,6 +462,21 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     // Keyboard users get focus on Undo (a toast is otherwise hard to reach); pointer users keep theirs.
     // Wait until the sheet has closed and any route change it caused has re-rendered and focused <main>.
     if (usingKeyboard) closed.then(() => done.focusAction());
+  }
+
+  const planFor = (total, entryId) => planFromForm(
+    { total, parts: s.parts, date: dateInput.value, firstDate: firstInput.value, payFromId: s.payFromId, accountId: s.accountId },
+    store.state.accounts, entryId);
+
+  // The schedule lives on the pay-later account and is tied to the purchase, so undoing the purchase drops it.
+  async function savePlan(entry, total) {
+    try {
+      const acc = store.state.accounts.find((a) => a.id === entry.accountId);
+      await store.updateAccount(acc.id, { instalments: [...(acc.instalments ?? []), ...planFor(total, entry.id)] });
+    } catch (e) {
+      console.warn('payment plan not saved', e);
+      toast('Purchase saved, but not its payment plan. Delete it and add it again.');
+    }
   }
 
   // Store write with the sheet's error handling; resolves the stored record(s), or null after an error.
@@ -421,11 +501,15 @@ export function openAddEntry(store, preset = {}, opts = {}) {
       const { accounts: accs, settings } = store.state;
       split.checkHeadcount(totalOf(amountInput.value, acct(s.accountId)?.currency));
       list = splitFromForm({ ...collect(), sharedId: split.sharedId(), myShareText: split.myShareText() }, accs, settings, crypto.randomUUID());
+      if (onPayLater()) planFor(totalOf(amountInput.value, acct(s.accountId).currency), 'check');
     } catch (e) { showError(e.message, e.field); return; }
+    const plan = onPayLater();
+    const total = plan ? totalOf(amountInput.value, acct(s.accountId).currency) : 0;
     const saved = await write(() => store.addEntries(list));
     if (!saved) return;
     writeLast(list[0].accountId);
     close();
+    if (plan) await savePlan(saved[0], total);
     const done = splitSavedToast(store, saved, opener);
     if (usingKeyboard) closed.then(() => done.focusAction());
   }
@@ -455,7 +539,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     window.addEventListener('hashchange', onHash, { once: true });
   };
 
-  paintCurrency(); paintKind(); paintRepeat(); paintSplit();
+  paintCurrency(); paintKind(); paintRepeat(); paintSplit(); paintPlan();
   if (preset.amountText) amountEchoEl.update();
   close = openSheet(form, { title, onClose: () => { opts.onClose?.(); settle(); } });
   requestAnimationFrame(() => { fromGroup.reveal(); toGroup.reveal(); }); // chosen chips may sit off-screen

@@ -200,6 +200,9 @@ export function payBill(store, accountId) {
   const vm = accountsViewModel(store.state, localToday(), { showHidden: true });
   const r = vm.groups.flatMap((g) => g.rows).find((x) => x.id === accountId);
   const owed = r ? (r.dueAmount ?? Math.max(0, -r.balance)) : 0;
+  // Pay-later is paid one instalment at a time: go to the next one, with its repayment account chosen.
+  const next = r?.instalments?.find((i) => !i.paid);
+  if (next) return payInstalment(store, accountId, next);
   return openAddEntry(store, { kind: 'transfer', toAccountId: accountId, amountText: owed > 0 ? amountText(owed) : '' });
 }
 
@@ -213,7 +216,7 @@ export function payInstalment(store, accountId, inst) {
   const ref = { id: inst.id ?? null, index: inst.index, dueDate: inst.dueDate, amount: inst.amount };
   let markedId = null;
   return openAddEntry(store, {
-    kind: 'transfer', toAccountId: accountId, amountText: amountText(inst.amount),
+    kind: 'transfer', toAccountId: accountId, accountId: inst.payFromId, amountText: amountText(inst.amount),
     note: `Instalment due ${longDate(inst.dueDate)}`,
     onSaved: (saved) => {
       const acc = store.state.accounts.find((a) => a.id === accountId) ?? acc0;

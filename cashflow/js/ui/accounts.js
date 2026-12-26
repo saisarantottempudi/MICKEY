@@ -131,6 +131,11 @@ export function duePill(r, today) {
     h('span', { class: 'money due-amt' }, formatMoney(r.dueAmount, r.currency)));
 }
 
+const payFromText = (store, id) => {
+  const name = id && store.state.accounts.find((a) => a.id === id && !a.deletedAt)?.name;
+  return name ? `, from ${name}` : '';
+};
+
 /** Pay-later instalments: unpaid first (next due first) each with Pay; paid ones collapsed. */
 export function instalments(r, store, today, beforePay = () => {}) {
   const unpaid = r.instalments.filter((i) => !i.paid);
@@ -141,7 +146,7 @@ export function instalments(r, store, today, beforePay = () => {}) {
       const tone = days < 0 ? 'is-overdue' : days <= 7 ? 'is-soon' : '';
       return h('li', { class: ['inst-row', tone, n === 0 && 'is-next'] },
         h('span', { class: 'inst-mark', 'aria-hidden': 'true' }),
-        h('span', { class: 'inst-when' }, h('span', { class: 'inst-rel' }, relativeDue(days)), h('span', { class: 'muted' }, ` ${shortDate(i.dueDate)}`)),
+        h('span', { class: 'inst-when' }, h('span', { class: 'inst-rel' }, relativeDue(days)), h('span', { class: 'muted' }, ` ${shortDate(i.dueDate)}${payFromText(store, i.payFromId)}`)),
         h('span', { class: 'inst-amt money' }, formatMoney(i.amount, r.currency)),
         h('button', {
           type: 'button', class: 'btn btn-small', 'aria-haspopup': 'dialog',

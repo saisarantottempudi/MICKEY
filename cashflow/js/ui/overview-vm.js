@@ -18,13 +18,14 @@ export function dailyAllowance(safeToSpend, rules, today) {
 }
 
 /** Owed balances and repeating bills in the next 30 days, soonest first. Only owed ones have a Pay button. */
-export function upcomingBills(owed, rules, today, currency, rates) {
+export function upcomingBills(owed, rules, today, currency, rates, accountNames = {}) {
   const repeating = expandRecurring(live(rules).filter((r) => r.kind === 'spend'), today, addDays(today, NO_PAY_DAYS))
     .map((e) => ({ key: e.id, name: e.note || 'Repeating bill', date: e.date, amount: convert(e.amount, e.currency, currency, rates), payAccountId: null }));
   // Pay records the next payment of an account, so only its soonest row gets the button.
   const due = owed.map((o, i) => ({
     key: `${o.accountId}@${o.dueDate}`, name: o.accountName, date: o.dueDate, amount: o.amount,
     payAccountId: owed.findIndex((x) => x.accountId === o.accountId) === i ? o.accountId : null,
+    ...(o.payFromId ? { fromName: accountNames[o.payFromId] } : {}),
   }));
   return [...due, ...repeating]
     .map((b) => ({ ...b, days: daysBetween(today, b.date) }))
@@ -37,7 +38,7 @@ export function overviewViewModel(state, home, today) {
   const spending = insightsViewModel(state, { period: 'this-month' }, today);
   return {
     perDay: dailyAllowance(home.safeToSpend, state.rules, today),
-    upcoming: upcomingBills(home.owed, state.rules, today, home.currency, rates),
+    upcoming: upcomingBills(home.owed, state.rules, today, home.currency, rates, Object.fromEntries((state.accounts ?? []).map((a) => [a.id, a.name]))),
     where: { total: spending.total, items: spending.allCategories.slice(0, 4) },
     latest: transactionsViewModel(state, {}, today, 4).groups.flatMap((g) => g.rows).slice(0, 4),
   };

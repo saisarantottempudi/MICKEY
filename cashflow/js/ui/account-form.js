@@ -145,7 +145,8 @@ export function accountFromForm(form, existing, opts = {}) {
       if (!isIsoDate(r?.dueDate)) throw fail(`Enter a valid date for instalment ${i + 1}`, `instalment-${i}-date`);
       const amount = moneyOf(r.amountText, `Enter an amount above zero for instalment ${i + 1}`, `instalment-${i}-amount`, parseAmount, form.currency);
       const paidBy = r.paid && typeof r.paidBy === 'string' && r.paidBy ? { paidBy: r.paidBy } : {};
-      return { id: typeof r.id === 'string' && r.id ? r.id : newInstalmentId(), dueDate: r.dueDate, amount, paid: !!r.paid, ...paidBy };
+      const plan = { ...(r.payFromId ? { payFromId: r.payFromId } : {}), ...(r.entryId ? { entryId: r.entryId } : {}) };
+      return { id: typeof r.id === 'string' && r.id ? r.id : newInstalmentId(), dueDate: r.dueDate, amount, paid: !!r.paid, ...paidBy, ...plan };
     }).sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));
     out.instalments = list;
     // opts.isPaid: effective paid state (derived from paying transfers). Each row keeps the paid state

@@ -22,8 +22,7 @@ import { MORE } from '../js/routes.js';
 test('habits route: listed, reachable from More on phones, with its own icon', () => {
   assert.equal(parseRoute('#/habits'), 'habits');
   assert.equal(ROUTES.habits.title, 'Habits');
-  assert.ok(MORE.includes('habits'));
-  assert.ok(MORE.indexOf('habits') < MORE.indexOf('settings'));
+  assert.ok(!MORE.includes('habits'), 'Habit Tracker is its own app, opened from the start page, not part of Cashflow');
 });
 
 test('moduleOf: every route belongs to the launcher or to exactly one module', () => {

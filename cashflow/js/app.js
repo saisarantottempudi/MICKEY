@@ -58,7 +58,7 @@ function buildShell() {
     brandLink(),
     h('a', { href: '#/add', class: 'btn btn-primary sidebar-add', dataset: { route: 'add' } }, icon('plus', { size: 20 }), 'Add'),
     h('ul', { class: 'sidebar-list' },
-      ['home', 'transactions', 'accounts', 'insights', 'goals', 'habits', 'settings'].map((n) => h('li', null, navLink(n, 'side-link')))));
+      ['home', 'transactions', 'accounts', 'insights', 'goals', 'settings'].map((n) => h('li', null, navLink(n, 'side-link')))));
   const tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Main' },
     navLink('home', 'tab'),
     navLink('transactions', 'tab'),

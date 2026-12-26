@@ -1,5 +1,5 @@
 // Accounts screen view-model. Pure: no DOM, no I/O. Balances use entries dated on or before today.
-import { accountBalance, amountsOwed, entriesAsOf, instalmentPaid } from '../ledger.js';
+import { accountBalance, amountsOwed, entriesAsOf, instalmentLive, instalmentPaid } from '../ledger.js';
 import { convert, FALLBACK_RATES } from '../fx.js';
 import { isLiability, isShared } from '../models.js';
 import { sharedStatus } from '../split.js';
@@ -60,7 +60,8 @@ export function accountsViewModel(state, todayIso, { showHidden = false } = {}) 
       row.settleBy = a.settleBy ?? null;
     }
     if (a.type === 'pay_later') {
-      const list = (a.instalments ?? []).map((i, index) => ({ id: i.id ?? null, index, dueDate: i.dueDate, amount: i.amount, paid: instalmentPaid(a, i, entries) }));
+      const list = (a.instalments ?? []).map((i, index) => ({ id: i.id ?? null, index, dueDate: i.dueDate, amount: i.amount, paid: instalmentPaid(a, i, entries), live: instalmentLive(a, i, entries), ...(i.payFromId ? { payFromId: i.payFromId } : {}) }))
+        .filter((i) => i.live).map(({ live, ...i }) => i);
       row.instalments = [...list.filter((i) => !i.paid).sort(byDate), ...list.filter((i) => i.paid).sort(byDate)];
     }
     return row;
