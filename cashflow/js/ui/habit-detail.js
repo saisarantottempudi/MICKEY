@@ -14,22 +14,23 @@ const fmt = (iso, o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o
 
 export function openHabitDetail(store, habit) {
   const opener = document.activeElement;
-  const today = localToday();
+  let today = localToday(); // of the last paint
   const body = h('div', { class: 'habit-detail' });
   let close = () => {};
 
   async function toggle(day) {
     const next = !day.ticked;
-    try { await store.setHabitDone(habit.id, day.date, next, today); } catch { toast('Couldn’t save that. Try again.'); return; }
-    const when = day.date === today ? 'today' : fmt(day.date, { weekday: 'long', day: 'numeric', month: 'short' });
+    try { await store.setHabitDone(habit.id, day.date, next); } catch { toast('Couldn’t save that. Try again.'); return; }
+    const when = day.date === localToday() ? 'today' : fmt(day.date, { weekday: 'long', day: 'numeric', month: 'short' });
     toast(next ? `Ticked ${when}` : `Unticked ${when}`, {
-      action: { label: 'Undo', onClick: () => store.setHabitDone(habit.id, day.date, day.ticked, today).catch(() => toast('Couldn’t undo that.')) },
+      action: { label: 'Undo', onClick: () => store.setHabitDone(habit.id, day.date, day.ticked).catch(() => toast('Couldn’t undo that.')) },
     });
   }
 
   function paint() {
     const rec = store.state.habits.find((x) => x.id === habit.id);
     if (!rec) { close(); return; }
+    today = localToday();
     const focusedDate = document.activeElement?.dataset?.date;
     const c = habitCard(rec, habitStats(rec, habitData(store.state), today), store.state.settings);
     const days = rec.kind === 'manual' ? editableDays(rec, store.state.habitLogs, today) : [];

@@ -42,7 +42,8 @@ export function isSecretKey(key) {
   return !!payload && typeof payload === 'object' && payload.role === 'service_role';
 }
 
-function isLocalServer(text) {
+/** The fake server for local testing. The app itself only ever gets such an address on localhost (below). */
+export function isLocalServer(text) {
   const u = parse(text);
   return !!u && (u.protocol === 'http:' || u.protocol === 'https:') && LOCAL_HOSTS.includes(u.hostname) && bareOrigin(text, u);
 }
@@ -69,7 +70,7 @@ export function resolveSyncConfig({ url, anonKey } = {}, loc = {}) {
 /** The owner's one-time setup, shown in Settings > Sync (same steps as the top of supabase/schema.sql). */
 export const SETUP_STEPS = Object.freeze([
   'Create a free project at supabase.com.',
-  'In the project, open SQL Editor, paste the whole of supabase/schema.sql from the Cashflow repository and run it (7 tables). Running it again after an update is safe: it only adds what is missing.',
+  'In the project, open SQL Editor, paste the whole of supabase/schema.sql from the MICKEY repository and run it (11 tables). Running it again after an update is safe: it only adds what is missing.',
   'Authentication → Users → Add user: create your user with your email and a strong password (auto-confirm it).',
   'Authentication → Sign In / Providers (or Settings): turn OFF “Allow new users to sign up”.',
   'Project Settings → API: copy the Project URL and the anon public key (newer dashboards: the publishable key) into js/config.js. Never the service_role or secret key. Editing just that file is enough, even in the GitHub web editor; commit, then wait for the GitHub Pages deploy to finish.',

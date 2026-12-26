@@ -3,6 +3,7 @@
 //                    POST {url}/auth/v1/logout?scope=local (ends this device's session only)
 //   Data (PostgREST): GET/POST {url}/rest/v1/<table>, headers apikey + Authorization: Bearer <access token>
 // Interface used by js/sync.js: signIn, signOut, session, refreshIfNeeded, select, selectIds, upsert, count.
+// feed: the one row of calendar_feeds (js/calendar-feed.js); not a synced table, so not in TABLES.
 // Every request has a timeout (opts.timeoutMs, default 20 s; a timeout is a retryable 'network' error)
 // and refuses redirects (redirect: 'error'), so a token is never re-sent to another address.
 //
@@ -15,7 +16,7 @@
 
 export const SESSION_KEY = 'cashflow.sync.session';
 export const PAGE_SIZE = 1000;
-export const TABLES = Object.freeze(['accounts', 'entries', 'rules', 'goals', 'settings', 'habits', 'habit_logs']);
+export const TABLES = Object.freeze(['accounts', 'entries', 'rules', 'goals', 'settings', 'habits', 'habit_logs', 'spaces', 'boards', 'tasks']);
 const COLUMNS = 'id,data,updated_at,deleted_at,synced_at';
 const REFRESH_MARGIN_MS = 60 * 1000;
 export const TIMEOUT_MS = 20 * 1000;
@@ -191,6 +192,14 @@ export function createSupabaseLite({ url, anonKey, fetch: doFetch = globalThis.f
 
   const checkTable = (t) => { if (!TABLES.includes(t)) throw new SyncError('server', `Unknown sync table: ${String(t).slice(0, 20)}`); };
 
+  async function feedRow(method, uid, { own = false, query = {}, body, prefer = '' }) {
+    const q = new URLSearchParams({ select: 'include_notes,created_at', ...(own ? { user_id: `eq.${uid}` } : {}), ...query });
+    const headers = body ? { 'Content-Type': 'application/json', Prefer: `${prefer}return=representation` } : { Accept: 'application/json' };
+    const rows = (await authed(`/rest/v1/calendar_feeds?${q}`, { method, headers, body }, uid)).body;
+    if (!Array.isArray(rows)) throw new SyncError('server', 'The sync server sent an unexpected reply.');
+    return rows[0] ?? null;
+  }
+
   const client = {
     /** {userId, email} of the signed-in user, or null. Tokens are never returned. */
     session() {
@@ -302,6 +311,22 @@ export function createSupabaseLite({ url, anonKey, fetch: doFetch = globalThis.f
       const res = await authed(`/rest/v1/${table}?${q}`, { headers: { Prefer: 'count=exact' } }, uid);
       const total = Number((res.headers.get('Content-Range') ?? '').split('/')[1]);
       return Number.isFinite(total) ? total : 0;
+    },
+
+    /**
+     * The user's own row of calendar_feeds. Each call takes {uid} and resolves the row as it is now
+     * ({include_notes, created_at}), or null if there is none.
+     */
+    feed: {
+      get: ({ uid }) => feedRow('GET', uid, { own: true }),
+      /** Fails with status 409 if there already is a row. */
+      insert: (row, { uid }) => feedRow('POST', uid, { body: { ...row, user_id: uid } }),
+      /** Replaces the given columns of the row, or makes it. */
+      replace: (row, { uid }) => feedRow('POST', uid, { body: { ...row, user_id: uid }, query: { on_conflict: 'user_id' }, prefer: 'resolution=merge-duplicates,' }),
+      patch: (cols, { uid }) => feedRow('PATCH', uid, { own: true, body: cols }),
+      async remove({ uid }) {
+        await authed(`/rest/v1/calendar_feeds?${new URLSearchParams({ user_id: `eq.${uid}` })}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }, uid);
+      },
     },
   };
   return client;

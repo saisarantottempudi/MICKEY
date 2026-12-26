@@ -138,13 +138,13 @@ test('server-side LWW: a stale push can not overwrite a newer row (offline devic
   assert.equal(B.store.state.accounts[0].name, 'B newer');
 });
 
-test('pull order: parents first (accounts, goals, rules, entries, settings, habits, habit_logs); unresolved refs are kept', async () => {
+test('pull order: parents first (accounts, goals, rules, entries, settings, habits, habit_logs, to-dos); unresolved refs are kept', async () => {
   const backend = backendWithUser();
   const A = await device(backend);
   A.client.calls.length = 0;
   await A.sync.pull();
   assert.deepEqual(A.client.reqs('select').map((r) => r.table), SYNC_TABLES);
-  assert.deepEqual(SYNC_TABLES, ['accounts', 'goals', 'rules', 'entries', 'settings', 'habits', 'habit_logs']);
+  assert.deepEqual(SYNC_TABLES, ['accounts', 'goals', 'rules', 'entries', 'settings', 'habits', 'habit_logs', 'spaces', 'boards', 'tasks']);
   // An entry whose account never arrives (e.g. deleted on the server by hand) is kept, not dropped.
   const uid = A.client.session().userId;
   backend.upsert(uid, 'entries', [{ id: 'orphan', data: { id: 'orphan', kind: 'spend', date: '2027-01-01', accountId: 'gone', amount: 1, currency: 'GBP' }, updated_at: new Date().toISOString(), deleted_at: null }]);
@@ -302,8 +302,8 @@ test('first sign-in with local data and a non-empty cloud asks to merge (counts)
   await B.store.addAccount(acct({ name: 'Local two' }));
   const r = await B.sync.signIn(EMAIL, PW);
   assert.equal(r.needsConfirm, true);
-  assert.deepEqual(r.local, { accounts: 2, entries: 0, rules: 0, goals: 0, habits: 0 });
-  assert.deepEqual(r.remote, { accounts: 1, entries: 0, rules: 0, goals: 0, habits: 0 });
+  assert.deepEqual(r.local, { accounts: 2, entries: 0, rules: 0, goals: 0, habits: 0, spaces: 0, boards: 0, tasks: 0 });
+  assert.deepEqual(r.remote, { accounts: 1, entries: 0, rules: 0, goals: 0, habits: 0, spaces: 0, boards: 0, tasks: 0 });
   assert.equal(B.client.reqs('select').length + B.client.reqs('upsert').length, 0);
   assert.equal(B.sync.status(), 'offline');
   await B.sync.confirmMerge();

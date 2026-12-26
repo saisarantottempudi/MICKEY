@@ -97,6 +97,7 @@ test('?sync= override works only on localhost / 127.0.0.1 and only towards a loc
 test('setup steps in the app match the ones in supabase/schema.sql', () => {
   const sql = readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
   const steps = SETUP_STEPS.join(' ');
+  assert.match(steps, /\(11 tables\)/);
   for (const phrase of ['SQL Editor', 'Add user', 'Allow new users to sign up', 'Project URL', 'anon public', 'js/config.js', 'GitHub web editor', 'wait for the GitHub Pages deploy']) {
     assert.ok(steps.includes(phrase), `app steps: ${phrase}`);
     assert.ok(sql.includes(phrase), `schema.sql steps: ${phrase}`);

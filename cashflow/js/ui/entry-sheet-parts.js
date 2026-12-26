@@ -130,7 +130,8 @@ export function uid(p) { uidN += 1; return `${p}-${uidN}`; }
 
 /**
  * For a sheet's onClose: if focus fell to <body> because the opener was re-rendered away (a store
- * write rebuilt <main>), focus the control in <main> with the same accessible name, else <main>.
+ * write rebuilt the page), focus the control with the same id (its name may just have been edited), or in
+ * <main> or the module's own navigation the one with the same accessible name, else <main>.
  */
 export function refocusOpener(opener) {
   const name = opener && (opener.getAttribute?.('aria-label') || opener.textContent?.trim());
@@ -138,8 +139,10 @@ export function refocusOpener(opener) {
     const active = document.activeElement;
     if (active && active !== document.body) return;
     const main = document.getElementById('main');
-    const match = name && [...(main?.querySelectorAll('button, a[href]') ?? [])]
-      .find((el) => (el.getAttribute('aria-label') || el.textContent.trim()) === name);
+    const shown = (el) => el && el.offsetParent !== null;
+    const same = opener?.id && document.getElementById(opener.id);
+    const match = shown(same) ? same : name && [...(main?.querySelectorAll('button, a[href]') ?? []), ...document.querySelectorAll('.module-side button, .topbar button')]
+      .find((el) => shown(el) && (el.getAttribute('aria-label') || el.textContent.trim()) === name);
     (match ?? main)?.focus({ preventScroll: true });
   };
 }

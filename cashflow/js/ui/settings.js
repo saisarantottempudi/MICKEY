@@ -1,5 +1,6 @@
 // Settings screen (#/settings). Simple choices (currency, theme) apply in place; everything with a
 // form opens a sheet (settings-sheets.js, settings-data.js), so store notifications never wipe input.
+import { legalLinks } from './legal.js';
 import { h, icon, segmented, toast } from './dom.js';
 import { formatMoney } from '../format.js';
 import { FALLBACK_RATES } from '../fx.js';
@@ -10,6 +11,7 @@ import { openBufferSheet, openRateSheet, openCategoriesSheet, openRulesSheet } f
 import { dataSection } from './settings-data.js';
 import { syncSection } from './settings-sync.js';
 import { securitySection } from './settings-security.js';
+import { calendarSection } from './settings-calendar.js';
 
 export const APP_VERSION = '0.1.0';
 const fmtDate = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
@@ -51,12 +53,14 @@ export function render(ctx) {
     section('Security', 'set-security', securitySection(ctx)),
     section('Data', 'set-data', dataSection(ctx)),
     section('Sync', 'set-sync', syncSection(ctx)),
+    section('Calendar', 'set-calendar', calendarSection(ctx)),
     section('About', 'set-about',
       h('div', { class: 'about' },
-        h('p', null, h('strong', null, 'Cashflow'), ` version ${APP_VERSION}`),
+        h('p', null, h('strong', null, 'MICKEY'), ` version ${APP_VERSION}`),
         h('p', null, 'Your data stays on this device. There are no analytics and no tracking. '
-          + 'If you set up sync, your records are also sent to your own Supabase project, where only your user can read them; without sync, nothing you enter leaves this device. '
-          + 'To show exchange rates, Cashflow asks api.frankfurter.dev for the current pound-to-rupee rate; that request contains no personal or financial data.'),
+          + 'If you set up sync, your records are also sent to your own Supabase project, where only your user can read them (and, if you create a calendar link, whoever has that link can read your dated tasks); without sync, nothing you enter leaves this device. '
+          + 'To show exchange rates, MICKEY asks api.frankfurter.dev for the current pound-to-rupee rate; that request carries no money data, though like any web request it shows that service your IP address.'),
+        legalLinks(),
         h('p', { class: 'muted' }, 'Clearing your browser’s site data erases everything. Export a backup from Data above to keep a copy.'))));
 }
 

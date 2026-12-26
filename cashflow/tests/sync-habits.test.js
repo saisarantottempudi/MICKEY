@@ -16,7 +16,7 @@ test('habit tables: in every table list, habits pulled and pushed before their t
     assert.ok(list.includes('habits') && list.includes('habit_logs'), String(list));
   }
   assert.ok(SYNC_TABLES.indexOf('habits') < SYNC_TABLES.indexOf('habit_logs'));
-  assert.equal(SYNC_TABLES.length, 7);
+  assert.equal(SYNC_TABLES.length, 10);
   assert.equal(tableOf('habitLogs'), 'habit_logs');
   assert.equal(storeOf('habit_logs'), 'habitLogs');
   assert.equal(tableOf('habits'), 'habits');

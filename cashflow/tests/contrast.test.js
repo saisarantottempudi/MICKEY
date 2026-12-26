@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { TODO_COLORS } from '../js/todos.js';
 
 const css = readFileSync(new URL('../css/tokens.css', import.meta.url), 'utf8');
 
@@ -36,6 +37,16 @@ const lum = ({ r, g, b }) => {
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
 };
 const ratio = (x, y) => { const [a, b] = [lum(x), lum(y)].sort((p, q) => q - p); return (a + 0.05) / (b + 0.05); };
+
+/** Declarations of the first rule with exactly this selector (in css/todos-board.css unless told otherwise). */
+const boardCss = readFileSync(new URL('../css/todos-board.css', import.meta.url), 'utf8');
+const calendarCss = readFileSync(new URL('../css/calendar.css', import.meta.url), 'utf8');
+function rule(selector, sheet = boardCss) {
+  const at = sheet.search(new RegExp(`^${selector.replace(/[.:]/g, '\\$&')} \\{`, 'm'));
+  assert.ok(at >= 0, `no rule ${selector}`);
+  const body = sheet.slice(sheet.indexOf('{', at) + 1, sheet.indexOf('}', at));
+  return Object.fromEntries(body.split(';').map((d) => d.replace(/\/\*[\s\S]*?\*\//g, '').split(/:\s*(.*)/s).map((x) => x.trim())).filter((d) => d[0]));
+}
 
 const THEMES = {
   light: vars(block(':root {')),
@@ -111,5 +122,64 @@ for (const [name, t] of Object.entries(THEMES)) {
     check('text on positive 12% tint (verdict yes)', c('text'), mix(c('positive'), 0.12, surface), 4.5);
     check('text on danger 10% tint (verdict no)', c('text'), mix(c('danger'), 0.10, surface), 4.5);
     check('muted on hover row tint', c('muted'), mix(surface2, 0.55, surface), 4.5);
+  });
+
+  test(`${name}: every to-do colour: 4.5 on each surface and on its 14% tint over bg and surface; 3 (icons only) on the tint over surface-2`, () => {
+    for (const k of TODO_COLORS) {
+      const tone = c(`tone-${k}`);
+      for (const [sn, s] of [['bg', bg], ['surface', surface], ['surface-2', surface2]]) {
+        check(`tone-${k}/${sn}`, tone, s, 4.5);
+        check(`tone-${k} on 14% tint/${sn}`, tone, mix(tone, 0.14, s), sn === 'surface-2' ? 3 : 4.5);
+      }
+    }
+  });
+
+  test(`${name}: every text pair on the to-dos screens, hovered rows included (AA 4.5)`, () => {
+    // The demo tag's text token comes from the stylesheet, so a change there is checked here.
+    const tag = readFileSync(new URL('../css/todos.css', import.meta.url), 'utf8').match(/\.demo-tag \{[^}]*?[\s;]color: var\(--([a-z-]+)\)/)[1];
+    for (const [sn, s] of [['bg', bg], ['surface', surface], ['surface-2 (hover)', surface2]]) {
+      for (const k of ['text', 'muted', 'accent', 'danger', 'warning']) check(`${k}/${sn}`, c(k), s, 4.5);
+      check(`demo tag (${tag}) on marigold-soft/${sn}`, c(tag), over(c('marigold-soft'), s), 4.5);
+    }
+    for (const [sn, s] of [['bg', bg], ['surface', surface]]) for (const k of ['accent', 'muted']) check(`${k} on accent-soft/${sn} (current board, its count)`, c(k), over(c('accent-soft'), s), 4.5);
+    check('text on marigold-soft/bg (demo note)', c('text'), over(c('marigold-soft'), bg), 4.5);
+  });
+
+  // Colours and tint strengths are read from the stylesheet, so changing one there is checked here.
+  test(`${name}: board and table chips, and the drop line, as css/todos-board.css has them`, () => {
+    const onSurface = (v, tone) => {
+      const m = v.match(/^color-mix\(in srgb, var\(--([\w-]+)\) (\d+)%, var\(--([\w-]+)\)\)$/);
+      if (m) return mix(pick(m[1], tone), m[2] / 100, pick(m[3], tone));
+      return over(pick(v.match(/^var\(--([\w-]+)\)$/)[1], tone), surface);
+    };
+    const pick = (k, tone) => c(k === 'tone' ? `tone-${tone}` : k);
+    const pair = (sel, tone) => [onSurface(rule(sel).color, tone), onSurface(rule(sel).background, tone)];
+    check('overdue chip', ...pair('.due-chip.is-late'), 4.5);
+    for (const k of TODO_COLORS) check(`label chip ${k}`, ...pair('.label-chip', k), 4.5);
+    for (const [sn, s] of [['bg', bg], ['surface', surface], ['surface-2', surface2]]) check(`drop line/${sn} (UI 3:1)`, onSurface(rule('.drop-marker::before').background), s, 3);
+    check('muted on the current pick', c('muted'), onSurface(rule('.pick.is-current').background), 4.5);
+  });
+
+  test(`${name}: calendar slips, days and marks, as css/calendar.css has them`, () => {
+    const pick = (v) => {
+      const m = v.match(/^color-mix\(in srgb, var\(--([\w-]+)\) (\d+)%, var\(--([\w-]+)\)\)$/);
+      return m ? mix(c(m[1]), m[2] / 100, c(m[3])) : c(v.match(/var\(--([\w-]+)\)$/)[1]);
+    };
+    const get = (sel, key) => { const v = rule(sel, calendarCss)[key]; assert.ok(v, `${sel} has ${key}`); return pick(v); };
+    const slips = { plain: get('.task-open.cal-chip', 'background'), late: get('.task-open.cal-chip.is-late', 'background') };
+    // The title's own colour if a rule gives one, most specific first, else what it inherits from the slip.
+    const title = [['.cal-chip .task-title', calendarCss], ['.task-title', boardCss], ['.task-open.cal-chip', calendarCss], ['.task-open', boardCss]].map(([sel, sheet]) => rule(sel, sheet).color).find(Boolean) ?? 'var(--text)';
+    for (const [sn, s] of Object.entries(slips)) {
+      check(`title on a ${sn} slip`, title === 'inherit' ? c('text') : pick(title), s, 4.5);
+      check(`time on a ${sn} slip`, get('.cal-when', 'color'), s, 4.5);
+    }
+    check('“Overdue” on its slip', get('.task-open.is-late .cal-flag', 'color'), slips.late, 4.5);
+    check('done title on its slip', get('.cal .is-done .task-title, .cal-sheet .is-done .task-title', 'color'), slips.plain, 4.5);
+    check('today', get('.is-today .cal-num', 'color'), get('.is-today .cal-num', 'background'), 4.5);
+    check('the warning in the file sheet', get('.cal-file .cal-warn', 'color'), surface, 4.5);
+    check('the warning beside Include notes', get('.cal-link-notes .cal-warn', 'color'), surface, 4.5);
+    for (const [sn, s] of [['bg', bg], ['surface', surface], ['surface-2 (hover)', surface2]]) {
+      for (const sel of ['.cal-num', '.is-outside .cal-num', '.cal-more', '.cal-heads', '.cal-word', '.task-open.is-late .cal-flag']) check(`${sel}/${sn}`, get(sel, 'color'), s, 4.5);
+    }
   });
 }

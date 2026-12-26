@@ -93,9 +93,9 @@ test('backupSummary: counts records, rejects bad files with a message', () => {
     entries: [{ id: 'e', kind: 'spend', amount: 500, currency: 'GBP', accountId: 'a', date: '2027-01-05', categoryId: 'groceries' }],
     rules: [], goals: [{ id: 'g', name: 'G', targetAmount: 1000, currency: 'GBP', accountIds: ['b'] }], settings: [{ id: 'theme', value: 'dark' }],
   });
-  assert.deepEqual(backupSummary(good), { accounts: 2, entries: 1, rules: 0, goals: 1, habits: 0, exportedAt: '2027-01-10T10:00:00.000Z' });
-  assert.throws(() => backupSummary('not json'), /isn’t a Cashflow backup/);
-  assert.throws(() => backupSummary(JSON.stringify({ version: 2 })), /isn’t a Cashflow backup/);
+  assert.deepEqual(backupSummary(good), { accounts: 2, entries: 1, rules: 0, goals: 1, habits: 0, spaces: 0, boards: 0, tasks: 0, exportedAt: '2027-01-10T10:00:00.000Z' });
+  assert.throws(() => backupSummary('not json'), /isn’t a MICKEY backup/);
+  assert.throws(() => backupSummary(JSON.stringify({ version: 2 })), /isn’t a MICKEY backup/);
   assert.throws(() => backupSummary(JSON.stringify({ version: 1, accounts: [{}], entries: [], rules: [], goals: [], settings: [] })), /nothing was imported\. Account 1: missing id/);
   const bad = JSON.parse(good); bad.entries[0].amount = '5';
   assert.throws(() => backupSummary(JSON.stringify(bad)), /Entry 1: amount must be a whole number of pence above zero/);
@@ -109,5 +109,8 @@ test('hasRealData: true only for live records that are not demo', async () => {
   assert.equal(hasRealData({ ...empty, accounts: [{ id: 'x', deletedAt: 't' }] }), false);
   assert.equal(hasRealData({ ...empty, goals: [{ id: 'g' }] }), true);
   assert.equal(hasRealData({ ...empty, entries: [{ id: 'e', isDemo: false }] }), true);
+  assert.equal(hasRealData({ ...empty, tasks: [{ id: 't' }] }), true);
+  assert.equal(hasRealData({ ...empty, spaces: [{ id: 's' }] }), true);
+  assert.equal(hasRealData({ ...empty, tasks: [{ id: 't', isDemo: true }] }), false);
   assert.equal(hasRealData(undefined), false);
 });

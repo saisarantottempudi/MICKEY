@@ -89,18 +89,41 @@ function openV2(name) {
   });
 }
 
-test('v2 -> v3 upgrade is additive: every existing record is untouched, habits + habitLogs are added', async () => {
+test('v2 upgrade is additive: every existing record is untouched, habits + habitLogs are added', async () => {
   const name = fresh();
   const v2 = await openV2(name);
   const before = {};
   for (const s of ['accounts', 'entries', 'outbox', 'meta', 'settings']) before[s] = await all(v2, s);
   v2.close();
   const db = await openDb(name);
-  assert.equal(db.version, 3);
-  assert.equal(DB_VERSION, 3);
+  assert.equal(db.version, DB_VERSION);
   assert.ok(db.objectStoreNames.contains('habits'));
   assert.ok(db.objectStoreNames.contains('habitLogs'));
   for (const s of Object.keys(before)) assert.deepEqual(await all(db, s), before[s], s);
   assert.deepEqual(await all(db, 'habits'), []);
+  db.close();
+});
+
+test('v3 -> v4 upgrade is additive: data in every v3 store is untouched, spaces + boards + tasks are added', async () => {
+  const V3 = ['accounts', 'entries', 'rules', 'goals', 'settings', 'outbox', 'meta', 'habits', 'habitLogs'];
+  const name = fresh();
+  const v3 = await new Promise((resolve, reject) => {
+    const req = indexedDB.open(name, 3);
+    req.onupgradeneeded = () => { for (const s of V3) req.result.createObjectStore(s, { keyPath: 'id' }); };
+    req.onsuccess = () => {
+      const tx = req.result.transaction(V3, 'readwrite');
+      for (const s of V3) for (const i of [1, 2]) tx.objectStore(s).put({ id: `${s}-${i}`, value: i, updatedAt: '2027-01-01T00:00:00.000Z' });
+      tx.oncomplete = () => resolve(req.result);
+    };
+    req.onerror = () => reject(req.error);
+  });
+  const before = {};
+  for (const s of V3) before[s] = await all(v3, s);
+  v3.close();
+  const db = await openDb(name);
+  assert.equal(db.version, 4);
+  assert.equal(DB_VERSION, 4);
+  for (const s of V3) { assert.equal(before[s].length, 2); assert.deepEqual(await all(db, s), before[s], s); }
+  for (const s of ['spaces', 'boards', 'tasks']) assert.deepEqual(await all(db, s), [], s);
   db.close();
 });

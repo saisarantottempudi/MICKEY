@@ -40,7 +40,8 @@ test('locked at start: the app is not in the page, only the lock screen (and scr
   assert.equal(inBody(app), false);
   assert.deepEqual(document.body.children.map((n) => n.tagName), ['MAIN', 'SCRIPT']);
   assert.ok(document.body.children[0].classList.contains('lock-root'));
-  assert.equal(document.title, 'Cashflow');
+  assert.equal(document.title, 'MICKEY');
+  assert.equal(wrap('.lock-name').textContent, 'MICKEY');
   await enter(PIN);
   assert.equal(inBody(app), true);
   assert.equal(wrap('.lock-root'), null);
@@ -121,4 +122,19 @@ test('storage events: a PIN removed in another tab restarts a locked tab', () =>
   localStorage.removeItem(PIN_KEYS.pin);
   window.dispatchEvent(ev('storage', { key: PIN_KEYS.pin }));
   assert.equal(dom.location.reloads, 1);
+});
+
+test('Forgot PIN erases the device and starts again on the launcher, not inside a module', async () => {
+  const went = [];
+  Object.defineProperty(globalThis, 'history', { configurable: true, value: { replaceState: (_s, _t, url) => went.push(url) } });
+  let erased = 0;
+  lock = createLock({ getStore: () => ({ eraseAll: async () => { erased++; } }), getSync: () => null, onUnlock: () => {} });
+  lock.start();
+  mock.timers.tick(400); mono += 400;
+  wrap('.lock-link').dispatchEvent(ev('click'));
+  assert.match(wrap('.lock-panel').textContent, /erase everything MICKEY keeps on this device/);
+  wrap('#lock-erase').value = 'ERASE';
+  wrap('.lock-panel').dispatchEvent(ev('submit'));
+  await until(() => dom.location.reloads === 1);
+  assert.deepEqual([erased, went, localStorage.getItem(PIN_KEYS.pin)], [1, ['#/'], null]);
 });

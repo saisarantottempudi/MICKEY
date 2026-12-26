@@ -2,6 +2,7 @@
 // Recurring rules are never materialised as future entries; past occurrences carry recurringId so the
 // forecast excludes them from the variable-spend average.
 import { addDays, addMonths } from './format.js';
+import { DEFAULT_COLUMNS, SPACE_ICONS, TODO_COLORS, orderBetween } from './todos.js';
 
 const GBP_INR = 105; // fake demo rate, INR per GBP
 
@@ -91,7 +92,7 @@ export function demoData(todayIso) {
   ];
 
   const { habits, habitLogs } = demoHabits(todayIso, d);
-  return { accounts, entries, rules, goals, habits, habitLogs };
+  return { accounts, entries, rules, goals, habits, habitLogs, ...demoTodos(todayIso, d) };
 }
 
 /**
@@ -119,10 +120,33 @@ function demoHabits(todayIso, d) {
   return { habits, habitLogs };
 }
 
-/** Demo data minus any demo habit (and its ticks) whose name a live habit already uses. */
-export function withoutNameClashes(data, liveHabits) {
-  const taken = new Set((liveHabits ?? []).map((h) => String(h.name ?? '').trim().toLowerCase()));
+/** One generic space with one board and five tasks: overdue, today, later, undated and done. */
+function demoTodos(todayIso, d) {
+  const spaces = [d({ id: 'demo-space', name: 'Demo space', icon: SPACE_ICONS[0], color: TODO_COLORS[0], order: orderBetween(null, null) })];
+  const labels = [{ id: 'quick', name: 'Quick', color: 'green' }, { id: 'waiting', name: 'Waiting', color: 'orange' }];
+  const boards = [d({ id: 'demo-board', spaceId: 'demo-space', name: 'Demo board', columns: DEFAULT_COLUMNS(), labels, order: orderBetween(null, null) })];
+  const tasks = [];
+  const add = (o) => tasks.push(d({ id: `demo-task-${tasks.length + 1}`, boardId: 'demo-board', columnId: 'todo', notes: '', priority: 'none', labelIds: [],
+    checklist: [], order: orderBetween(tasks.at(-1)?.order ?? null, null), ...o }));
+  add({ title: 'Return library books', due: addDays(todayIso, -1), priority: 'high', labelIds: ['quick'] });
+  add({ title: 'Plan the week', due: todayIso, dueTime: '18:00', priority: 'medium' });
+  add({ title: 'Pack for a weekend trip', columnId: 'doing', due: addDays(todayIso, 4), labelIds: ['waiting'],
+    checklist: [{ id: 'item-1', text: 'Charger', done: true }, { id: 'item-2', text: 'Water bottle', done: false }] });
+  add({ title: 'Sort old photos', priority: 'low' });
+  add({ title: 'Water the plants', columnId: 'done', due: addDays(todayIso, -2), doneAt: `${addDays(todayIso, -2)}T09:00:00.000Z` });
+  return { spaces, boards, tasks };
+}
+
+/**
+ * Demo data minus any demo habit (and its ticks) whose name a live habit already uses, and without the
+ * demo space (and everything in it) if a live space already has its name.
+ */
+export function withoutNameClashes(data, liveHabits, liveSpaces) {
+  const names = (list) => new Set((list ?? []).map((x) => String(x.name ?? '').trim().toLowerCase()));
+  const taken = names(liveHabits);
+  const spaceNames = names(liveSpaces);
+  const clash = data.spaces.some((x) => spaceNames.has(x.name.toLowerCase()));
   const habits = data.habits.filter((h) => !taken.has(h.name.toLowerCase()));
   const keep = new Set(habits.map((h) => h.id));
-  return { ...data, habits, habitLogs: data.habitLogs.filter((l) => keep.has(l.habitId)) };
+  return { ...data, habits, habitLogs: data.habitLogs.filter((l) => keep.has(l.habitId)), ...(clash ? { spaces: [], boards: [], tasks: [] } : {}) };
 }

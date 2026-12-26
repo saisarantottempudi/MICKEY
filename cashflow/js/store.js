@@ -1,7 +1,6 @@
 // App state + mutations over IndexedDB. Records are never hard-deleted by normal writes: deletes are
 // tombstones (deletedAt) that persist (for sync) but are excluded from `state`.
-// Outbox: every non-demo write to accounts/entries/rules/goals/habits/habitLogs/settings (except settings.rates) upserts
-// {id: `${store}:${recordId}`, store, recordId, updatedAt}; sync (js/sync.js) drains it via outbox()/ackOutbox().
+// Outbox: every write (not demo, not device-local) upserts {id, store, recordId, updatedAt, seq} for js/sync.js.
 // Every mutation (local or remote) runs one at a time through a lock, so a remote apply can never
 // interleave with a local edit's read-modify-write.
 // Several tabs share one IndexedDB but each keeps its own memory copy, so the DB is the authority:
@@ -15,13 +14,13 @@
 // always newer than the version it replaced, even on a device whose clock is behind (see js/sync.js).
 import { getAll, transact } from './db.js';
 import { FALLBACK_RATES } from './fx.js';
-import { demoData, withoutNameClashes } from './seed-demo.js';
 import { today } from './format.js';
-import { validateBackup } from './backup-validate.js';
 import { DEVICE_LOCAL_SETTINGS } from './models.js';
 import { habitMutators } from './store-habits.js';
+import { todoMutators } from './store-todos.js';
+import { wholeStoreOps } from './store-data.js';
 
-const DATA_STORES = ['accounts', 'entries', 'rules', 'goals', 'habits', 'habitLogs'];
+const DATA_STORES = ['accounts', 'entries', 'rules', 'goals', 'habits', 'habitLogs', 'spaces', 'boards', 'tasks'];
 const NO_SYNC_SETTINGS = new Set(DEVICE_LOCAL_SETTINGS);
 const DEFAULT_SETTINGS = () => ({ displayCurrency: 'GBP', buffer: 0, theme: 'system', rates: FALLBACK_RATES });
 
@@ -56,7 +55,7 @@ export async function createStore(db, { now = isoNow, channel = null } = {}) {
     return iso(Number.isFinite(p) && p + 1 > t ? p + 1 : t);
   }
 
-  const state = { accounts: [], entries: [], rules: [], goals: [], habits: [], habitLogs: [], settings: DEFAULT_SETTINGS() };
+  const state = { ...Object.fromEntries(DATA_STORES.map((s) => [s, []])), settings: DEFAULT_SETTINGS() };
   const subs = new Set();
 
   const live = (s) => [...all[s].values()].filter((r) => !r.deletedAt);
@@ -119,10 +118,11 @@ export async function createStore(db, { now = isoNow, channel = null } = {}) {
    * and notify once. replace:true first clears every store (import). Memory changes only after commit.
    * A change with `base` (the record it was derived from, or null for "none stored") aborts the whole
    * transaction with Stale if the stored record is no longer that version (another tab wrote it).
+   * unchanged: [{store, rec}] is only checked in the same way: records the change relies on (its parent).
    */
-  async function commit(changes, { queue = true, replace = false } = {}) {
+  async function commit(changes, { queue = true, replace = false, unchanged = [] } = {}) {
     const items = queue ? changes.filter((c) => syncable(c.store, c.rec)) : [];
-    const names = replace ? [...Object.keys(all), 'outbox', 'meta'] : [...new Set([...changes.map((c) => c.store), ...(items.length ? ['outbox'] : [])])];
+    const names = replace ? [...Object.keys(all), 'outbox', 'meta'] : [...new Set([...[...changes, ...unchanged].map((c) => c.store), ...(items.length ? ['outbox'] : [])])];
     let stale = false;
     try {
       await transact(db, names, (st) => {
@@ -131,15 +131,17 @@ export async function createStore(db, { now = isoNow, channel = null } = {}) {
           // New erase generation: a sync that started before this (in any tab) can no longer write.
           st.meta.get(ERASE_GEN).onsuccess = (ev) => st.meta.put({ id: ERASE_GEN, value: (ev.target.result?.value ?? 0) + 1 });
         }
+        const expect = (store, id, base) => {
+          st[store].get(id).onsuccess = (ev) => {
+            if ((ev.target.result?.updatedAt ?? null) !== (base?.updatedAt ?? null)) {
+              stale = true;
+              ev.target.transaction.abort();
+            }
+          };
+        };
+        for (const { store, rec } of unchanged) expect(store, rec.id, rec);
         for (const c of changes) {
-          if ('base' in c) {
-            st[c.store].get(c.rec.id).onsuccess = (ev) => {
-              if ((ev.target.result?.updatedAt ?? null) !== (c.base?.updatedAt ?? null)) {
-                stale = true;
-                ev.target.transaction.abort();
-              }
-            };
-          }
+          if ('base' in c) expect(c.store, c.rec.id, c.base);
           st[c.store].put(c.rec);
         }
         for (const c of items) {
@@ -178,10 +180,10 @@ export async function createStore(db, { now = isoNow, channel = null } = {}) {
     }
   }
 
-  async function create(storeName, fields, check) {
+  async function create(storeName, fields, check, opts) {
     const rec = { ...fields, id: crypto.randomUUID(), updatedAt: stamp(null) };
     check?.(rec);
-    await commit([{ store: storeName, rec }]);
+    await commit([{ store: storeName, rec }], opts);
     return rec;
   }
   async function update(storeName, id, patch, check) {
@@ -356,6 +358,8 @@ export async function createStore(db, { now = isoNow, channel = null } = {}) {
     restoreGoal: locked((id) => restore('goals', id)),
 
     ...habitMutators({ locked, create, update, tombstone, restore, commit, liveGet, live, all, stamp }),
+    ...todoMutators({ locked, create, commit, liveGet, live, all, stamp }),
+    ...wholeStoreOps({ db, locked, commit, live, liveGet, all, now, syncable, rebuild, notify, announce, DATA_STORES, NO_SYNC_SETTINGS }),
 
     setSetting: locked(async (key, value) => {
       const base = all.settings.get(key) ?? null;
@@ -418,20 +422,6 @@ export async function createStore(db, { now = isoNow, channel = null } = {}) {
     },
     /** Re-read memory from the DB (another tab wrote). Resolves true if anything changed. */
     reload: locked(() => reloadRaw()),
-    /** True if this device holds ANY record (tombstones and syncable settings included; device-local settings not). */
-    async hasAnyRecords() {
-      return [...DATA_STORES, 'settings'].some((st) => [...all[st].values()].some((r) => !(st === 'settings' && NO_SYNC_SETTINGS.has(r.id))));
-    },
-    /**
-     * Queue every syncable record (tombstones included) for push, unchanged. Used only after the user
-     * explicitly agreed to copy this device's data into a different sync account. Returns the count.
-     */
-    queueAll: locked(async () => {
-      const changes = [];
-      for (const s of [...DATA_STORES, 'settings']) for (const rec of all[s].values()) if (syncable(s, rec)) changes.push({ store: s, rec });
-      if (changes.length) await commit(changes);
-      return changes.length;
-    }),
     /** Ack pushed items [{id, seq}]. An item is deleted only if its stored seq is unchanged (no newer write). */
     ackOutbox: locked(async (items) => {
       await transact(db, ['outbox'], ({ outbox }) => {
@@ -457,76 +447,6 @@ export async function createStore(db, { now = isoNow, channel = null } = {}) {
       const r = all[storeName]?.get(id);
       return r ? structuredClone(r) : null;
     },
-
-    exportJson() {
-      const strip = (s) => live(s);
-      return JSON.stringify({
-        version: 1,
-        exportedAt: now(),
-        accounts: strip('accounts'),
-        entries: strip('entries'),
-        rules: strip('rules'),
-        goals: strip('goals'),
-        habits: strip('habits'),
-        // Ticks of deleted habits stay on the device (Undo) but are not part of a backup.
-        habitLogs: strip('habitLogs').filter((l) => liveGet('habits', l.habitId)),
-        settings: strip('settings').filter((r) => !NO_SYNC_SETTINGS.has(r.id)),
-      });
-    },
-
-    /**
-     * DESTRUCTIVE: replaces ALL local accounts/entries/rules/goals/habits/ticks/settings (and the outbox) with the
-     * backup's contents. The device-local `rates` setting is kept. The UI must confirm before calling.
-     * Imported non-demo records are queued to the outbox so they sync.
-     */
-    importJson: locked(async (text) => {
-      const v = validateBackup(text);
-      if (!v.ok) throw Object.assign(err(`InvalidBackup: ${v.errors.join('; ')}`), { code: 'InvalidBackup', errors: v.errors });
-      const b = v.backup; // device-local settings (rates) already dropped
-      const keys = [...DATA_STORES, 'settings'];
-      const rates = all.settings.get('rates');
-      const changes = [];
-      if (rates) changes.push({ store: 'settings', rec: rates });
-      for (const s of keys) for (const rec of b[s]) changes.push({ store: s, rec });
-      await commit(changes, { replace: true });
-    }),
-
-    /**
-     * DESTRUCTIVE: removes every record on this device (accounts, entries, rules, goals, settings incl.
-     * rates, the outbox). Nothing is queued: a later sync setup starts from empty. The UI must confirm.
-     */
-    eraseAll: locked(async () => {
-      await commit([], { queue: false, replace: true });
-    }),
-
-    /** No-op if any demo record exists. Inserts via the normal write path but skips the outbox. */
-    loadDemo: locked(async (todayIso = today()) => {
-      if (DATA_STORES.some((s) => [...all[s].values()].some((r) => r.isDemo))) return;
-      const data = withoutNameClashes(demoData(todayIso), live('habits'));
-      const t = now();
-      const changes = [];
-      for (const s of DATA_STORES) for (const r of data[s]) changes.push({ store: s, rec: { ...r, updatedAt: t } });
-      await commit(changes, { queue: false });
-    }),
-
-    /** Hard-deletes every isDemo record locally (no tombstones, nothing queued). Real data is untouched. */
-    clearDemo: locked(async () => {
-      const demoIds = new Set([...all.accounts.values()].filter((a) => a.isDemo).map((a) => a.id));
-      const hit = (id) => id != null && demoIds.has(id);
-      const real = (r) => !r.deletedAt && !r.isDemo;
-      const inUse = live('entries').some((e) => real(e) && (hit(e.accountId) || hit(e.toAccountId)))
-        || live('rules').some((r) => real(r) && (hit(r.accountId) || hit(r.toAccountId)))
-        || live('goals').some((g) => real(g) && (g.accountIds ?? []).some(hit))
-        || live('accounts').some((a) => real(a) && (hit(a.parentId) || hit(a.maturesToAccountId)));
-      if (inUse) throw err('DemoInUse');
-      const doomed = DATA_STORES.flatMap((s) => [...all[s].values()].filter((r) => r.isDemo).map((r) => [s, r.id]));
-      if (!doomed.length) return;
-      await transact(db, DATA_STORES, (st) => { for (const [s, id] of doomed) st[s].delete(id); });
-      for (const [s, id] of doomed) all[s].delete(id);
-      rebuild();
-      notify();
-      announce();
-    }),
   };
   return store;
 }

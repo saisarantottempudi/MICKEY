@@ -3,21 +3,21 @@
 // every account reference resolves inside the file; otherwise nothing is imported.
 // Returns {ok, errors, counts, backup}: errors are short user-readable lines ("Entry 12: ..."),
 // at most MAX_ERRORS; backup is the parsed file minus device-local settings (rates).
-import { CURRENCIES, ACCOUNT_TYPES, DEVICE_LOCAL_SETTINGS as LOCAL_ONLY, HABIT_KINDS, HABIT_ICONS, HABIT_TEMPLATES, HABIT_NAME_MAX } from './models.js';
+import { CURRENCIES, ACCOUNT_TYPES, DEVICE_LOCAL_SETTINGS as LOCAL_ONLY, HABIT_KINDS, HABIT_ICONS, HABIT_TEMPLATES, HABIT_NAME_MAX, hasBadKeys, isBadKey } from './models.js';
+import { validateSpace, validateBoard, validateTask } from './todos.js';
 import { isIsoDate } from './format.js';
 
 const SPLIT_GROUP_MAX = 40; // same limit as js/split.js (not imported: keeps this module free of UI code)
 
-export const NOT_BACKUP = 'This file isn’t a Cashflow backup. Choose a file exported from Cashflow.';
+export const NOT_BACKUP = 'This file isn’t a MICKEY backup. Choose a file exported from MICKEY.';
 export const MAX_ERRORS = 5;
 const KEYS = ['accounts', 'entries', 'rules', 'goals', 'settings'];
-const OPTIONAL_KEYS = ['habits', 'habitLogs']; // added later: older backups don't have them
+const OPTIONAL_KEYS = ['habits', 'habitLogs', 'spaces', 'boards', 'tasks']; // added later: older backups don't have them
 const KINDS = ['spend', 'income', 'transfer'];
 const FREQUENCIES = ['weekly', 'monthly', 'yearly'];
 const THEMES = ['system', 'light', 'dark'];
 const DEVICE_LOCAL_SETTINGS = new Set(LOCAL_ONLY);
-const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const NOUN = { accounts: 'Account', entries: 'Entry', rules: 'Repeating item', goals: 'Goal', settings: 'Setting', habits: 'Habit', habitLogs: 'Habit tick' };
+const NOUN = { accounts: 'Account', entries: 'Entry', rules: 'Repeating item', goals: 'Goal', settings: 'Setting', habits: 'Habit', habitLogs: 'Habit tick', spaces: 'Space', boards: 'Board', tasks: 'Task' };
 
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
@@ -153,18 +153,12 @@ function checkHabitLog(l, hasHabit) {
 /** Problems with a habit record about to be saved (empty list = fine). Used by the store. */
 export const habitProblems = (rec) => (isRecord(rec) && isText(rec.id) ? checkHabit(rec) : ['missing id']);
 
-const CHECKS = { accounts: checkAccount, entries: checkEntry, rules: checkRule, goals: checkGoal, settings: checkSetting, habits: checkHabit, habitLogs: checkHabitLog };
+const CHECKS = { accounts: checkAccount, entries: checkEntry, rules: checkRule, goals: checkGoal, settings: checkSetting, habits: checkHabit, habitLogs: checkHabitLog,
+  // To-dos (js/todos.js): shape only here; validateBackup also resolves their references inside the file.
+  spaces: (r) => validateSpace(r), boards: (r) => validateBoard(r), tasks: (r) => validateTask(r) };
 
 /** Settings that sync between devices (device-local ones like rates never do). */
 export const SYNCED_SETTINGS = Object.freeze(['displayCurrency', 'buffer', 'bufferCurrency', 'theme', 'categories']);
-const MAX_DEPTH = 8;
-
-/** True if v (deeply) has a __proto__ / constructor / prototype key, or nests absurdly deep. */
-export function hasBadKeys(v, depth = 0) {
-  if (v === null || typeof v !== 'object') return false;
-  if (depth > MAX_DEPTH) return true;
-  return Object.keys(v).some((k) => BAD_KEYS.has(k) || hasBadKeys(v[k], depth + 1));
-}
 
 const strings = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
 function checkCategoriesStrict(v) {
@@ -184,7 +178,7 @@ function checkCategoriesStrict(v) {
 export function syncRecordProblems(storeName, rec) {
   const check = CHECKS[storeName];
   if (!check) return ['unknown table'];
-  if (!isRecord(rec) || !isText(rec.id) || BAD_KEYS.has(rec.id)) return ['missing id'];
+  if (!isRecord(rec) || !isText(rec.id) || isBadKey(rec.id)) return ['missing id'];
   if (hasBadKeys(rec)) return ['unexpected field'];
   if (typeof rec.updatedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(rec.updatedAt)) return ['bad timestamp'];
   if (rec.deletedAt != null && (typeof rec.deletedAt !== 'string' || Number.isNaN(Date.parse(rec.deletedAt)))) return ['bad timestamp'];
@@ -198,9 +192,9 @@ export function syncRecordProblems(storeName, rec) {
   if (storeName === 'habitLogs' || storeName === 'habits') {
     // Tombstones are checked like live records here: a tick's id must always name its habit and date.
     if (storeName === 'habits' && rec.deletedAt) return rec.id.includes(':') ? ['bad id'] : [];
-    return check(rec, (id) => !BAD_KEYS.has(id));
+    return check(rec, (id) => !isBadKey(id));
   }
-  return check(rec, (id) => isText(id) && !BAD_KEYS.has(id));
+  return check(rec, (id) => isText(id) && !isBadKey(id));
 }
 
 /** text: the file's contents (a string) or an already parsed object. */
@@ -210,18 +204,26 @@ export function validateBackup(text) {
   let b = text;
   if (typeof text === 'string') {
     try {
-      b = JSON.parse(text, (k, v) => { if (BAD_KEYS.has(k)) badKey = true; return v; });
+      b = JSON.parse(text, (k, v) => { if (isBadKey(k)) badKey = true; return v; });
     } catch { return fail([NOT_BACKUP]); }
   }
   if (!isRecord(b) || b.version !== 1 || KEYS.some((k) => !Array.isArray(b[k]))) return fail([NOT_BACKUP]);
   if (OPTIONAL_KEYS.some((k) => b[k] != null && !Array.isArray(b[k]))) return fail([NOT_BACKUP]);
   if (badKey) return fail(['The file contains an unexpected field (__proto__ or constructor), so it can’t be imported.']);
-  b = { ...b, habits: b.habits ?? [], habitLogs: b.habitLogs ?? [] };
+  b = { ...b, ...Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, b[k] ?? []])) };
 
   const accountIds = new Set(b.accounts.filter((a) => isRecord(a) && isText(a.id)).map((a) => a.id));
   const has = (id) => typeof id === 'string' && accountIds.has(id);
   const habitIds = new Set(b.habits.filter((x) => isRecord(x) && isText(x.id) && !x.deletedAt).map((x) => x.id));
   const hasHabit = (id) => habitIds.has(id);
+  const liveById = (list) => new Map(list.filter((x) => isRecord(x) && isText(x.id) && !x.deletedAt).map((x) => [x.id, x]));
+  const spaces = liveById(b.spaces);
+  const boards = liveById(b.boards);
+  const problemsOf = (key, rec) => {
+    if (key === 'boards') return spaces.has(rec.spaceId) ? validateBoard(rec) : ['space not in this file'];
+    if (key === 'tasks') return boards.has(rec.boardId) ? validateTask(rec, boards.get(rec.boardId)) : ['board not in this file'];
+    return CHECKS[key](rec, key === 'habitLogs' ? hasHabit : has);
+  };
   const errors = [];
   for (const key of [...KEYS, ...OPTIONAL_KEYS]) {
     const seen = new Set();
@@ -229,21 +231,24 @@ export function validateBackup(text) {
       if (errors.length >= MAX_ERRORS) return;
       const label = `${NOUN[key]} ${i + 1}`;
       if (!isRecord(rec)) { errors.push(`${label}: not a record`); return; }
-      if (!isText(rec.id) || BAD_KEYS.has(rec.id)) { errors.push(`${label}: missing id`); return; }
+      if (!isText(rec.id) || isBadKey(rec.id)) { errors.push(`${label}: missing id`); return; }
       if (seen.has(rec.id)) { errors.push(`${label}: duplicate id`); return; }
       seen.add(rec.id);
       if (rec.deletedAt) return; // tombstones carry no money
-      const problems = CHECKS[key](rec, key === 'habitLogs' ? hasHabit : has);
+      const problems = problemsOf(key, rec);
       if (problems.length) errors.push(`${label}: ${problems[0]}`);
     });
   }
   if (errors.length) return fail(errors);
 
+  // Undo can bring a to-do tombstone back, so a malformed one (hand-edited file) is left out.
+  for (const k of ['spaces', 'boards', 'tasks']) b[k] = b[k].filter((r) => !r.deletedAt || (typeof r.deletedAt === 'string' && !Number.isNaN(Date.parse(r.deletedAt)) && !CHECKS[k](r).length));
+
   const liveCount = (k) => b[k].filter((r) => !r.deletedAt).length;
   return {
     ok: true,
     errors: [],
-    counts: { accounts: liveCount('accounts'), entries: liveCount('entries'), rules: liveCount('rules'), goals: liveCount('goals'), habits: liveCount('habits') },
+    counts: { accounts: liveCount('accounts'), entries: liveCount('entries'), rules: liveCount('rules'), goals: liveCount('goals'), habits: liveCount('habits'), spaces: liveCount('spaces'), boards: liveCount('boards'), tasks: liveCount('tasks') },
     backup: { ...b, settings: b.settings.filter((s) => !DEVICE_LOCAL_SETTINGS.has(s.id)) },
   };
 }

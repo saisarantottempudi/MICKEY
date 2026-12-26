@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Cashflow",
-  "short_name": "Cashflow",
-  "description": "Multi-currency (INR/GBP) personal finance, on your device.",
+  "name": "MICKEY",
+  "short_name": "MICKEY",
+  "description": "Money in pounds and rupees, habits and to-dos, kept on your device.",
   "lang": "en-GB",
   "start_url": "./",
   "scope": "./",

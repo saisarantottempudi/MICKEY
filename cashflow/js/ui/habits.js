@@ -6,6 +6,7 @@ import { habitIcon, flameIcon } from './habit-icons.js';
 import { heatmap, heatLegend } from './habit-heatmap.js';
 import { openHabitSheet } from './habit-sheet.js';
 import { openHabitDetail } from './habit-detail.js';
+import { today as localToday } from '../format.js';
 
 let showArchived = false; // survives re-renders, not reloads
 
@@ -41,15 +42,20 @@ export function render(ctx) {
     h('p', { class: 'ins-foot' }, 'Money habits count themselves from what you record, at today’s exchange rate. Streaks skip rest days, and today only counts against you once it’s over.'));
 }
 
-/** Tick / untick today, with Undo. Shared with the Home card. */
-export async function toggleToday(store, habit, ticked, today, opener) {
+/**
+ * Tick / untick today, with Undo. Shared with the Home card. shownDay: the day the button was drawn for. If
+ * it is over, its tick stays as it is and the press is about the day it is now.
+ */
+export async function toggleToday(store, habit, shown, shownDay, opener) {
+  const today = localToday();
+  const ticked = today === shownDay ? shown : store.state.habitLogs.some((l) => l.habitId === habit.id && l.date === today && !l.deletedAt);
   const next = !ticked;
   try { await store.setHabitDone(habit.id, today, next, today); } catch { toast('Couldn’t save that. Try again.'); return; }
   toast(next ? `${habit.name}: done today` : `${habit.name}: unticked`, {
     returnTo: opener,
     action: {
       label: 'Undo',
-      onClick: () => store.setHabitDone(habit.id, today, ticked, today).catch(() => toast('Couldn’t undo that.')),
+      onClick: () => store.setHabitDone(habit.id, today, ticked).catch(() => toast('Couldn’t undo that.')),
     },
   });
 }

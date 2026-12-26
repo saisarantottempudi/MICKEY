@@ -10,12 +10,13 @@
 // Known divergences from real Postgres (documented in supabase/schema.sql): synced_at here is
 // millisecond ISO text and commits are instant (no commit-order skew); ids compare by code point,
 // Postgres by the column's collation (consistent with its own ORDER BY, which is all paging needs).
-export const FAKE_TABLES = ['accounts', 'entries', 'rules', 'goals', 'settings', 'habits', 'habit_logs'];
+export const FAKE_TABLES = ['accounts', 'entries', 'rules', 'goals', 'settings', 'habits', 'habit_logs', 'spaces', 'boards', 'tasks'];
 export const FUTURE_CAP_MS = 5 * 60 * 1000;
 
 export function createFakeBackend({ now = () => Date.now() } = {}) {
   const users = new Map(); // email -> {id, password}
   const tables = Object.fromEntries(FAKE_TABLES.map((t) => [t, new Map()]));
+  const feeds = new Map(); // calendar_feeds: user id -> row
   let lastSynced = 0;
   let nextUser = 1;
   const iso = (ms) => new Date(ms).toISOString();
@@ -72,6 +73,22 @@ export function createFakeBackend({ now = () => Date.now() } = {}) {
         .sort(byKeyset)
         .slice(0, limit)
         .map(strip);
+    },
+    /** calendar_feeds: one row per user (user_id is the key), token_hash required and unique. Not a synced table. */
+    feeds: {
+      get: (userId) => structuredClone(feeds.get(userId) ?? null),
+      byHash: (hash) => structuredClone([...feeds.values()].find((f) => f.token_hash === hash) ?? null),
+      /** merge: update the user's existing row (upsert); otherwise a second row is a conflict. */
+      put(userId, row, { merge = false } = {}) {
+        const old = feeds.get(userId);
+        if (row?.user_id != null && row.user_id !== userId) throw Object.assign(new Error('new row violates row-level security policy'), { status: 403 });
+        if (typeof row?.token_hash !== 'string') throw Object.assign(new Error('null value in column "token_hash"'), { status: 400 });
+        if ((old && !merge) || [...feeds].some(([u, f]) => u !== userId && f.token_hash === row.token_hash)) throw Object.assign(new Error('duplicate key value'), { status: 409 });
+        const rec = { include_notes: false, created_at: iso(now()), ...old, ...row, user_id: userId };
+        feeds.set(userId, rec);
+        return structuredClone(rec);
+      },
+      delete: (userId) => feeds.delete(userId),
     },
     count(userId, t) {
       return [...table(t).values()].filter((r) => r.user_id === userId && !r.deleted_at).length;

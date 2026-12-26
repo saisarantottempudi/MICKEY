@@ -80,7 +80,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     };
   }
 
-  const today = localToday();
+  let today = localToday();
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const pick = (...ids) => ids.find((id) => id && byId.has(id)) ?? null;
   const s = {
@@ -89,6 +89,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
     toAccountId: pick(preset.toAccountId),
     category: { spend: null, income: null },
     date: preset.date ?? today,
+    day: preset.date ? null : 'today', // 'today' | 'yesterday' as chosen; null: a date of its own
     repeat: 'never',
   };
   // "Pay bill" into a card that was also the last-used account: pay from spending money instead.
@@ -169,15 +170,26 @@ export function openAddEntry(store, preset = {}, opts = {}) {
   // ---- date
   const dateInput = h('input', {
     id: ids.date, class: 'input', type: 'date', value: s.date,
-    onInput: () => { s.date = dateInput.value; dayGroup.set(dayValue()); clearError(); paintRepeatHelp(); },
+    onInput: () => { s.date = dateInput.value; s.day = null; dayGroup.set(dayValue()); clearError(); paintRepeatHelp(); },
   });
   describe(dateInput);
   const dayValue = () => (s.date === today ? 'today' : s.date === addDays(today, -1) ? 'yesterday' : null);
   const dayGroup = chips({
     label: 'Quick dates', value: dayValue(), className: 'day-chips',
     options: [{ value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }],
-    onChange: (v) => { s.date = v === 'yesterday' ? addDays(today, -1) : today; dateInput.value = s.date; clearError(); paintRepeatHelp(); },
+    onChange: (v) => { s.day = v; today = localToday(); setDay(); clearError(); },
   });
+  function setDay() {
+    if (s.day) { s.date = s.day === 'yesterday' ? addDays(today, -1) : today; dateInput.value = s.date; }
+    dayGroup.set(dayValue());
+    paintRepeatHelp();
+  }
+  /** Before saving: Today and Yesterday mean what they mean now, if midnight passed with the sheet open. */
+  function catchUp() {
+    if (localToday() === today) return;
+    today = localToday();
+    setDay();
+  }
   const dateBlock = h('div', { class: 'field' },
     h('label', { class: 'field-label', for: ids.date }, 'Date'),
     h('div', { class: 'date-row' }, dayGroup, dateInput));
@@ -351,6 +363,7 @@ export function openAddEntry(store, preset = {}, opts = {}) {
 
   async function save() {
     if (saving) return;
+    catchUp();
     if (splitting()) { saveSplit(); return; }
     const isRule = !edit && s.repeat !== 'never';
     let rec;

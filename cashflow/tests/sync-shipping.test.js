@@ -10,7 +10,7 @@ import { computePrecache } from '../scripts/gen-precache.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
-const TABLES = ['accounts', 'entries', 'rules', 'goals', 'settings', 'habits', 'habit_logs'];
+const TABLES = ['accounts', 'entries', 'rules', 'goals', 'settings', 'habits', 'habit_logs', 'spaces', 'boards', 'tasks'];
 
 /** Load sw.js in a sandbox with fake self/caches/fetch; returns a dispatcher for fetch events. */
 function loadSw({ cached = {}, net = () => new Response('[]', { status: 200 }) } = {}) {
@@ -74,7 +74,7 @@ test('pages.yml stages only shipped paths: never supabase/, scripts/ or tests/',
   assert.doesNotMatch(yml, /supabase/);
 });
 
-test('schema.sql: seven owner-only tables, text ids, composite key, RLS enabled AND forced, anon locked out', () => {
+test('schema.sql: ten owner-only synced tables, text ids, composite key, RLS enabled AND forced, anon locked out', () => {
   const sql = read('supabase/schema.sql').toLowerCase();
   assert.doesNotMatch(sql, /drop table|truncate/);
   for (const t of TABLES) {
@@ -105,10 +105,56 @@ test('schema.sql: seven owner-only tables, text ids, composite key, RLS enabled 
   assert.match(sql, /if new\.updated_at < least\(old\.updated_at, now\(\) \+ interval '5 minutes'\) then[\s\S]{0,400}?return null;/);
   // Setup steps for the owner are at the top.
   const head = read('supabase/schema.sql').slice(0, 2500);
-  assert.match(head, /Seven tables \(accounts, entries, rules, goals, settings, habits, habit_logs\)/);
+  assert.match(head, /Ten synced tables \(accounts, entries, rules, goals, settings, habits, habit_logs, spaces, boards, tasks\)/);
   assert.match(head, /Run the whole file again/);
-  assert.equal((sql.match(/create table if not exists/g) ?? []).length, TABLES.length);
+  assert.equal((sql.match(/create table if not exists/g) ?? []).length, TABLES.length + 1, 'the synced tables + calendar_feeds');
   for (const step of ['SQL Editor', 'Add user', 'Allow new users to sign up', 'Project URL', 'anon public', 'js/config.js']) assert.ok(head.includes(step), step);
+});
+
+/** The part of schema.sql under a table's own header line, up to the next one. */
+function block(t) {
+  const m = read('supabase/schema.sql').match(new RegExp(`\\n-- -{20,} ${t}\\n([\\s\\S]*?)(?=\\n-- -{20,} |$)`));
+  assert.ok(m, `${t} block`);
+  return m[1].trim();
+}
+
+test('schema.sql: the to-do tables are the goals table under another name', () => {
+  const goals = block('goals').replaceAll('goals', 'TABLE');
+  assert.ok(goals.length > 1000);
+  for (const t of ['spaces', 'boards', 'tasks']) assert.equal(block(t).replaceAll(t, 'TABLE'), goals, t);
+});
+
+test('schema.sql: calendar_feeds is owner-only, one row per user, unique token hash, no anon access', () => {
+  const sql = block('calendar_feeds').replace(/^\s*--.*$/gm, '').replace(/\s+/g, ' ');
+  assert.ok(sql.includes('create table if not exists public.calendar_feeds ( user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade, token_hash text not null, include_notes boolean not null default false, created_at timestamptz not null default now() );'));
+  assert.ok(sql.includes('create unique index if not exists calendar_feeds_token_hash_idx on public.calendar_feeds (token_hash);'));
+  // From RLS to the grants it is the goals block too, minus the sync trigger.
+  const rules = (s) => s.replace(/\s+/g, ' ').replace(/^.*?(?=alter table)/, '').replace(/drop trigger.*?cashflow_sync_guard\(\); /, '').replace(/-- Start from nothing.*?privilege\. /, '').trim();
+  assert.equal(rules(sql).replaceAll('calendar_feeds', 'TABLE'), rules(block('goals')).replaceAll('goals', 'TABLE'));
+  assert.doesNotMatch(sql, /to anon|to public|trigger/);
+});
+
+test('schema.sql: the calendar function (service_role) may read exactly the four tables it needs, and only read', () => {
+  const raw = read('supabase/schema.sql');
+  const sql = raw.replace(/--.*$/gm, '');
+  const grants = sql.match(/[^;]*\bservice_role\b[^;]*;/g) ?? [];
+  assert.equal(grants.length, 1, 'one statement mentions service_role');
+  assert.equal(grants[0].replace(/\s+/g, ' ').trim(), 'grant select on table public.spaces, public.boards, public.tasks, public.calendar_feeds to service_role;');
+  assert.doesNotMatch(grants[0], /anon|authenticated|public;/);
+  assert.equal(block('calendar function access').replace(/--.*$/gm, '').trim(), grants[0].trim(), 'in its own last section');
+  assert.match(raw.slice(0, raw.indexOf('create or replace function')), /service_role[^\n]*read[\s\S]{0,200}Edge Function/);
+});
+
+test('schema.sql can be run again on a live project: nothing is dropped but what is recreated right after', () => {
+  const sql = read('supabase/schema.sql').replace(/--.*$/gm, '');
+  assert.doesNotMatch(sql, /drop (table|column|function|index|schema)|truncate|delete from|insert into|\bupdate public|disable row level/i);
+  assert.doesNotMatch(sql, /create (table|index|unique index) (?!if not exists)/i);
+  for (const kind of ['policy', 'trigger']) {
+    const names = (verb) => [...sql.matchAll(new RegExp(`${verb} (\\w+)[^;]*? on (public\\.\\w+)`, 'g'))].map((m) => `${m[1]} ${m[2]}`).sort();
+    const made = names(`create ${kind}`);
+    assert.ok(made.length >= 10);
+    assert.deepEqual(names(`drop ${kind} if exists`), made);
+  }
 });
 
 // ---------------------------------------------------------------- I1: setup edits only js/config.js
@@ -150,7 +196,7 @@ test('sync status row is a polite live region; the app wires the cross-tab store
   assert.match(app, /createStore\(db, \{ channel \}\)/);
   // round 4: a blocked upgrade shows a message (and carries on); a newer version elsewhere asks for a reload
   assert.match(app, /openDb\('cashflow', \{ onBlocked: \(\) => blockedScreen\(app\), onVersionChange: versionChangedNotice \}\)/);
-  assert.match(app, /Cashflow is open in another tab or window\. Close it \(or reload it\) to finish updating\./);
+  assert.match(app, /'MICKEY is open in another tab or window\. Close it \(or reload it\) to finish updating\./);
   assert.match(app, /Reload to continue/);
   // round 5: the merge sheet closes itself when another tab made its question moot
   assert.match(read('js/ui/settings-sync.js'), /sync\.subscribe\(\(\) => \{\s*if \(decided \|\| sync\.info\(\)\.pendingMerge\) return;/);

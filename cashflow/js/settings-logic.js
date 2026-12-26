@@ -2,6 +2,7 @@
 import { convert, FALLBACK_RATES } from './fx.js';
 import { parseOpening, looksCommaDecimal, COMMA_DECIMAL_MESSAGE, symbolMismatch } from './format.js';
 import { CURRENCIES } from './models.js';
+import { countOrphans, reachable } from './todos.js';
 import { validateBackup, backupErrorMessage } from './backup-validate.js';
 
 const fail = (m) => new Error(m);
@@ -98,7 +99,50 @@ export function backupSummary(text) {
   return { ...v.counts, exportedAt: typeof v.backup.exportedAt === 'string' ? v.backup.exportedAt : null };
 }
 
+// Everything a person records. Habit ticks go with their habit.
+const KINDS = [
+  ['accounts', 'account'], ['entries', 'entry', 'entries'], ['rules', 'repeating item'], ['goals', 'goal'],
+  ['habits', 'habit'], ['spaces', 'space'], ['boards', 'board'], ['tasks', 'task'],
+];
+const plural = (n, one, many = `${one}s`) => `${n ?? 0} ${n === 1 ? one : many}`;
+
+/**
+ * What importing or erasing would remove from this device (demo included):
+ *   counts  live records per kind, to-dos counted as a backup holds them (js/todos.js reachable)
+ *   hidden  to-dos nobody can see: they go too, and no backup has them
+ *   empty   true only if there is no live record at all, hidden ones included
+ */
+export function deviceContents(state) {
+  const live = Object.fromEntries(KINDS.map(([k]) => [k, (state?.[k] ?? []).filter((r) => r && !r.deletedAt)]));
+  const kept = { ...live, ...reachable(live) };
+  return {
+    counts: Object.fromEntries(KINDS.map(([k]) => [k, kept[k].length])),
+    hidden: countOrphans(live),
+    empty: KINDS.every(([k]) => !live[k].length),
+  };
+}
+const notInBackups = (n) => `${n === 1 ? 'It isn’t' : 'They aren’t'} included in backups.`;
+/** The line about hidden to-dos in the import and erase sheets, or null when there are none. */
+export const hiddenGoneMessage = (n) => (n ? `${plural(n, 'hidden to-do item')} will also be removed. ${notInBackups(n)}` : null);
+/** Settings' note about hidden to-dos, or null when there are none. */
+export function orphanMessage(n) {
+  if (!n) return null;
+  return `${plural(n, 'to-do item')} ${n === 1 ? 'is hidden because its' : 'are hidden because their'} board or space was deleted on another device, or hasn’t arrived yet. Nothing was thrown away. ${notInBackups(n)}`;
+}
+/** "2 accounts, 5 entries and 1 task"; kinds with none are left out. none: the text when all are zero. */
+export function countsText(c, none = 'no records') {
+  const parts = KINDS.filter(([k]) => c?.[k]).map(([k, one, many]) => plural(c[k], one, many));
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? none;
+}
+
 /** True when this device holds any live record that isn't demo data (Load demo then asks first). */
 export function hasRealData(state) {
-  return ['accounts', 'entries', 'rules', 'goals'].some((k) => (state?.[k] ?? []).some((r) => r && !r.deletedAt && !r.isDemo));
+  return KINDS.some(([k]) => (state?.[k] ?? []).some((r) => r && !r.deletedAt && !r.isDemo));
+}
+
+// ---------------------------------------------------------------- sync
+/** What one side of a sync merge question holds, as text. c: live record counts from sync.signIn(). */
+export function mergeCounts(c) {
+  return `${plural(c.accounts, 'account')}, ${plural(c.entries, 'entry', 'entries')}, ${plural(c.rules, 'repeating item')}, ${plural(c.goals, 'goal')}, `
+    + `${plural(c.habits, 'habit')}, ${plural(c.spaces, 'space')}, ${plural(c.boards, 'board')} and ${plural(c.tasks, 'task')}`;
 }

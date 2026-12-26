@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { parseRoute } from '../js/routes.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -10,7 +11,8 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 test('manifest has standalone display, name, theme_color and required icons', () => {
   const m = JSON.parse(read('manifest.webmanifest'));
   assert.equal(m.display, 'standalone');
-  assert.equal(m.name, 'Cashflow');
+  assert.equal(m.name, 'MICKEY');
+  assert.equal(m.short_name, 'MICKEY');
   assert.ok(m.theme_color);
   const sizes = m.icons.map((i) => i.sizes);
   assert.ok(sizes.includes('192x192'));
@@ -118,6 +120,7 @@ test('manifest: relative start_url/scope, any orientation, categories, shortcuts
   for (const s of m.shortcuts) {
     assert.ok(s.name && s.short_name, 'shortcut names');
     const route = s.url.replace(/^\.\/#\//, '').split(/[/?]/)[0];
+    assert.equal(parseRoute(s.url.slice(s.url.indexOf('#'))), route, 'shortcut resolves through the router');
     assert.match(app, new RegExp(`\\b${route}: \\{ title`), `unknown route ${route}`);
   }
   assert.match(read('js/ui/add-entry.js'), /mode=afford/);
@@ -131,7 +134,9 @@ test('index.html: media-qualified theme-color for light and dark, iOS standalone
   assert.match(html, /name="theme-color"[^>]+media="\(prefers-color-scheme: light\)"/);
   assert.match(html, /name="theme-color"[^>]+media="\(prefers-color-scheme: dark\)"/);
   assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
-  assert.match(html, /name="apple-mobile-web-app-title"/);
+  assert.match(html, /name="apple-mobile-web-app-title" content="MICKEY"/);
+  assert.match(html, /<title>MICKEY<\/title>/);
+  assert.match(html, /href="css\/launcher\.css"/);
   assert.match(html, /name="apple-mobile-web-app-status-bar-style"/);
   assert.match(html, /<script type="module" src="js\/app\.js">/);
 });
@@ -147,4 +152,11 @@ test('sw.js only ever deletes its own caches (the Pages origin is shared with ot
   assert.match(activate, /startsWith\(PREFIX\)/, 'activate filters by prefix');
   assert.match(src, /const OLD_CACHES = \['cashflow-rates'\]/, 'old rates cache name listed');
   assert.match(activate, /OLD_CACHES\.map\(\(k\) => caches\.delete\(k\)\)/, 'old rates cache name removed explicitly');
+});
+
+test('messages that speak for the whole app name MICKEY, not one of its modules', () => {
+  for (const f of ['js/app.js', 'js/sync.js', 'js/sync-config.js', 'js/backup-validate.js', 'js/ui/lock.js', 'js/ui/settings.js', 'js/ui/settings-data.js', 'js/ui/settings-security.js', 'js/ui/settings-sync.js']) {
+    const code = read(f).replace(/^\s*(\/\/|\/?\*).*$/gm, '');
+    assert.deepEqual(code.split('\n').filter((l) => /Cashflow/.test(l)).map((l) => l.trim()), [], f);
+  }
 });

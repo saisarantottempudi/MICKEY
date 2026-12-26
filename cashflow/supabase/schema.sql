@@ -4,7 +4,7 @@
 --   1. Create a free project at https://supabase.com (any region; note the database password somewhere safe).
 --   2. In the project: SQL Editor -> New query -> paste this whole file -> Run.
 --      Already set up from an older version? Run the whole file again: it only adds what is missing
---      (e.g. the habits and habit_logs tables) and never touches existing rows.
+--      (e.g. the to-do tables spaces, boards and tasks, and calendar_feeds) and never touches existing rows.
 --   3. Authentication -> Users -> Add user -> "Create new user": your email + a strong password
 --      (tick "Auto Confirm User").
 --   4. Authentication -> Sign In / Providers (older dashboards: Authentication -> Settings) ->
@@ -21,7 +21,8 @@
 --      Sign in with the user from step 3.
 --
 -- WHAT THIS CREATES
---   Seven tables (accounts, entries, rules, goals, settings, habits, habit_logs), one row per app record
+--   Ten synced tables (accounts, entries, rules, goals, settings, habits, habit_logs, spaces, boards, tasks),
+--   one row per app record
 --   (habit_logs: one row per habit per ticked day, id '<habit id>:<YYYY-MM-DD>'):
 --     user_id    owner (auth.uid()); part of the primary key, so two users' ids can never collide
 --     id         the app's record id (text: local ids are strings, not uuids)
@@ -29,8 +30,10 @@
 --     updated_at the record's last-change time (from the device), used for last-write-wins
 --     deleted_at set when the record was deleted (deletes sync as tombstones)
 --     synced_at  set by the server on every accepted write; devices pull "everything since my cursor"
+--   An eleventh table, calendar_feeds, holds your private calendar link (a hash only; see its block below).
 --   Row Level Security is enabled AND forced on every table: a signed-in user can only select, insert,
 --   update or delete rows whose user_id is their own, and the anon role has no access at all.
+--   The server-side service_role may also read the to-do tables and calendar_feeds: the calendar Edge Function needs it.
 --
 -- TRUST NOTE: updated_at comes from the device's clock. The server uses it only for last-write-wins
 -- between your own devices (acceptable for a single-owner app). The trigger below caps it at server time
@@ -55,7 +58,7 @@
 -- Deleting data in the cloud: Cashflow has no "delete my cloud copy" button. Use Table Editor (or
 -- `delete from public.entries where user_id = auth.uid()` etc.) in the Supabase dashboard.
 
--- Last-write-wins guard + server timestamps, shared by all seven tables.
+-- Last-write-wins guard + server timestamps, shared by the ten synced tables.
 create or replace function public.cashflow_sync_guard()
 returns trigger
 language plpgsql
@@ -311,3 +314,134 @@ create trigger habit_logs_sync_guard before insert or update on public.habit_log
 -- Start from nothing, then grant exactly the four row operations and no other privilege.
 revoke all on table public.habit_logs from anon, public, authenticated;
 grant select, insert, update, delete on table public.habit_logs to authenticated;
+
+-- ---------------------------------------------------------------- spaces
+create table if not exists public.spaces (
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  id         text        not null,
+  data       jsonb       not null,
+  updated_at timestamptz not null,
+  deleted_at timestamptz,
+  synced_at  timestamptz not null default clock_timestamp(),
+  primary key (user_id, id)
+);
+create index if not exists spaces_user_updated_idx on public.spaces (user_id, updated_at);
+create index if not exists spaces_user_synced_idx on public.spaces (user_id, synced_at);
+
+alter table public.spaces enable row level security;
+alter table public.spaces force row level security;
+
+drop policy if exists spaces_select_own on public.spaces;
+drop policy if exists spaces_insert_own on public.spaces;
+drop policy if exists spaces_update_own on public.spaces;
+drop policy if exists spaces_delete_own on public.spaces;
+create policy spaces_select_own on public.spaces for select to authenticated using (user_id = auth.uid());
+create policy spaces_insert_own on public.spaces for insert to authenticated with check (user_id = auth.uid());
+create policy spaces_update_own on public.spaces for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy spaces_delete_own on public.spaces for delete to authenticated using (user_id = auth.uid());
+
+drop trigger if exists spaces_sync_guard on public.spaces;
+create trigger spaces_sync_guard before insert or update on public.spaces
+  for each row execute function public.cashflow_sync_guard();
+
+-- Start from nothing, then grant exactly the four row operations and no other privilege.
+revoke all on table public.spaces from anon, public, authenticated;
+grant select, insert, update, delete on table public.spaces to authenticated;
+
+-- ---------------------------------------------------------------- boards
+create table if not exists public.boards (
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  id         text        not null,
+  data       jsonb       not null,
+  updated_at timestamptz not null,
+  deleted_at timestamptz,
+  synced_at  timestamptz not null default clock_timestamp(),
+  primary key (user_id, id)
+);
+create index if not exists boards_user_updated_idx on public.boards (user_id, updated_at);
+create index if not exists boards_user_synced_idx on public.boards (user_id, synced_at);
+
+alter table public.boards enable row level security;
+alter table public.boards force row level security;
+
+drop policy if exists boards_select_own on public.boards;
+drop policy if exists boards_insert_own on public.boards;
+drop policy if exists boards_update_own on public.boards;
+drop policy if exists boards_delete_own on public.boards;
+create policy boards_select_own on public.boards for select to authenticated using (user_id = auth.uid());
+create policy boards_insert_own on public.boards for insert to authenticated with check (user_id = auth.uid());
+create policy boards_update_own on public.boards for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy boards_delete_own on public.boards for delete to authenticated using (user_id = auth.uid());
+
+drop trigger if exists boards_sync_guard on public.boards;
+create trigger boards_sync_guard before insert or update on public.boards
+  for each row execute function public.cashflow_sync_guard();
+
+-- Start from nothing, then grant exactly the four row operations and no other privilege.
+revoke all on table public.boards from anon, public, authenticated;
+grant select, insert, update, delete on table public.boards to authenticated;
+
+-- ---------------------------------------------------------------- tasks
+create table if not exists public.tasks (
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  id         text        not null,
+  data       jsonb       not null,
+  updated_at timestamptz not null,
+  deleted_at timestamptz,
+  synced_at  timestamptz not null default clock_timestamp(),
+  primary key (user_id, id)
+);
+create index if not exists tasks_user_updated_idx on public.tasks (user_id, updated_at);
+create index if not exists tasks_user_synced_idx on public.tasks (user_id, synced_at);
+
+alter table public.tasks enable row level security;
+alter table public.tasks force row level security;
+
+drop policy if exists tasks_select_own on public.tasks;
+drop policy if exists tasks_insert_own on public.tasks;
+drop policy if exists tasks_update_own on public.tasks;
+drop policy if exists tasks_delete_own on public.tasks;
+create policy tasks_select_own on public.tasks for select to authenticated using (user_id = auth.uid());
+create policy tasks_insert_own on public.tasks for insert to authenticated with check (user_id = auth.uid());
+create policy tasks_update_own on public.tasks for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy tasks_delete_own on public.tasks for delete to authenticated using (user_id = auth.uid());
+
+drop trigger if exists tasks_sync_guard on public.tasks;
+create trigger tasks_sync_guard before insert or update on public.tasks
+  for each row execute function public.cashflow_sync_guard();
+
+-- Start from nothing, then grant exactly the four row operations and no other privilege.
+revoke all on table public.tasks from anon, public, authenticated;
+grant select, insert, update, delete on table public.tasks to authenticated;
+
+-- ---------------------------------------------------------------- calendar_feeds
+-- Not a synced record: at most one private calendar link per user. Only a hash of the link's token is
+-- stored, never the token. Deleting the row (or replacing its hash) switches the old link off.
+create table if not exists public.calendar_feeds (
+  user_id       uuid        primary key default auth.uid() references auth.users (id) on delete cascade,
+  token_hash    text        not null,
+  include_notes boolean     not null default false,
+  created_at    timestamptz not null default now()
+);
+create unique index if not exists calendar_feeds_token_hash_idx on public.calendar_feeds (token_hash);
+
+alter table public.calendar_feeds enable row level security;
+alter table public.calendar_feeds force row level security;
+
+drop policy if exists calendar_feeds_select_own on public.calendar_feeds;
+drop policy if exists calendar_feeds_insert_own on public.calendar_feeds;
+drop policy if exists calendar_feeds_update_own on public.calendar_feeds;
+drop policy if exists calendar_feeds_delete_own on public.calendar_feeds;
+create policy calendar_feeds_select_own on public.calendar_feeds for select to authenticated using (user_id = auth.uid());
+create policy calendar_feeds_insert_own on public.calendar_feeds for insert to authenticated with check (user_id = auth.uid());
+create policy calendar_feeds_update_own on public.calendar_feeds for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy calendar_feeds_delete_own on public.calendar_feeds for delete to authenticated using (user_id = auth.uid());
+
+-- Start from nothing, then grant exactly the four row operations and no other privilege.
+revoke all on table public.calendar_feeds from anon, public, authenticated;
+grant select, insert, update, delete on table public.calendar_feeds to authenticated;
+
+-- ---------------------------------------------------------------- calendar function access
+-- The calendar-feed Edge Function runs on the server as service_role. That role bypasses Row Level
+-- Security but still needs table privileges, which newer projects may not give it by default.
+grant select on table public.spaces, public.boards, public.tasks, public.calendar_feeds to service_role;

@@ -1,6 +1,17 @@
 // Constants and tiny predicates only. Money is integer minor units + currency code.
 export const CURRENCIES = ['INR', 'GBP'];
 
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_DEPTH = 8;
+/** Names that must never be used as a record id or field name. */
+export const isBadKey = (k) => BAD_KEYS.has(k);
+/** True if v (deeply) has a __proto__ / constructor / prototype key, or nests absurdly deep. */
+export function hasBadKeys(v, depth = 0) {
+  if (v === null || typeof v !== 'object') return false;
+  if (depth > MAX_DEPTH) return true;
+  return Object.keys(v).some((k) => BAD_KEYS.has(k) || hasBadKeys(v[k], depth + 1));
+}
+
 // Settings that belong to one device and never leave it: not synced, not exported, not imported.
 // The one list shared by the store (outbox/applyRemote/export), backup validation and sync.
 // The app PIN (js/pin.js) is kept in localStorage, not in settings; its names are listed so that a

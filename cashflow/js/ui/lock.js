@@ -41,7 +41,7 @@ export function createLock({ getStore, getSync, onUnlock }) {
     for (const el of [...document.body.children]) if (el !== coverEl && el.tagName !== 'SCRIPT') holder.append(el);
     setOverlayHost(holder);
     document.documentElement.classList.add('is-locked');
-    document.title = 'Cashflow';
+    document.title = 'MICKEY';
     screen = lockScreen({ vault, onPass: unlock, onErase: erase });
     document.body.prepend(screen.root);
     screen.enter();
@@ -64,12 +64,12 @@ export function createLock({ getStore, getSync, onUnlock }) {
 
   async function erase() {
     const store = getStore();
-    if (!store) return 'Cashflow’s storage isn’t open yet. Close other Cashflow tabs, then try again.';
+    if (!store) return 'The app’s storage isn’t open yet. Close other MICKEY tabs, then try again.';
     try {
       const { eraseDevice } = await import('./erase-device.js');
       await eraseDevice(store, getSync());
     } catch { return 'Couldn’t erase. Nothing was deleted. Try again.'; }
-    history.replaceState(null, '', '#/home');
+    history.replaceState(null, '', '#/');
     location.reload();
     return null;
   }
@@ -129,7 +129,7 @@ export function createLock({ getStore, getSync, onUnlock }) {
 }
 
 function brand() {
-  return [h('div', { class: 'lock-ribbon', 'aria-hidden': 'true' }), h('p', { class: 'lock-name' }, 'Cashflow')];
+  return [h('div', { class: 'lock-ribbon', 'aria-hidden': 'true' }), h('p', { class: 'lock-name' }, 'MICKEY')];
 }
 
 // ---------------------------------------------------------------- the screen
@@ -266,7 +266,7 @@ function lockScreen({ vault, onPass, onErase }) {
       },
     },
     h('h1', { id: 'lock-forgot-title', class: 'lock-panel-title', tabindex: '-1' }, 'Forgot your PIN?'),
-    h('p', null, 'A PIN can’t be recovered. The only way back in is to erase Cashflow’s data on this device, which removes the PIN too.'),
+    h('p', null, 'A PIN can’t be recovered. The only way back in is to erase everything MICKEY keeps on this device, which removes the PIN too.'),
     h('ul', { class: 'lock-ways' },
       h('li', null, 'If you use sync, sign in again afterwards and your synced data comes back. Changes that hadn’t synced yet are lost.'),
       h('li', null, 'If you have a backup file, import it afterwards from Settings.'),

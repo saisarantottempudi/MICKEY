@@ -247,6 +247,6 @@ test('navigator.locks.request throwing or rejecting: friendly error status, no u
     await A.sync.signIn(EMAIL, PW);
     await A.sync.syncNow();
     assert.equal(A.sync.status(), 'error');
-    assert.equal(A.sync.info().lastError, 'Sync didn’t finish. Cashflow will try again shortly.');
+    assert.equal(A.sync.info().lastError, 'Sync didn’t finish. MICKEY will try again shortly.');
   }
 });

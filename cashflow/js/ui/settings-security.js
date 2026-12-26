@@ -6,7 +6,7 @@ import { isPin, isTrivialPin, waitText, PIN_MIN, PIN_MAX } from '../pin.js';
 
 const MODES = [
   ['hidden30', 'After 30 seconds in the background'], ['1', 'After 1 minute without use'], ['5', 'After 5 minutes without use'],
-  ['15', 'After 15 minutes without use'], ['never', 'Only when Cashflow is opened'],
+  ['15', 'After 15 minutes without use'], ['never', 'Only when MICKEY is opened'],
 ];
 
 function row({ ic, title, value, popup = true, onClick }) {
@@ -34,8 +34,8 @@ function watchLockout(vault, onWait) {
 
 export function securitySection({ lock }) {
   const { vault } = lock;
-  const scope = h('p', { class: 'set-note' }, 'A PIN hides Cashflow from someone who picks up this device while it’s unlocked. It doesn’t encrypt your data, so it won’t stop someone who can use developer tools here. It applies to this device only and is never synced or backed up.');
-  if (!vault.hasPin()) return [row({ ic: 'lock', title: 'Set a PIN', value: 'Off. Anyone using this device can open Cashflow.', onClick: () => openSet(lock) }), scope];
+  const scope = h('p', { class: 'set-note' }, 'A PIN hides MICKEY from someone who picks up this device while it’s unlocked. It doesn’t encrypt your data, so it won’t stop someone who can use developer tools here. It applies to this device only and is never synced or backed up.');
+  if (!vault.hasPin()) return [row({ ic: 'lock', title: 'Set a PIN', value: 'Off. Anyone using this device can open MICKEY.', onClick: () => openSet(lock) }), scope];
   const id = uid('autolock');
   const select = h('select', {
     id, class: 'input',
@@ -49,9 +49,9 @@ export function securitySection({ lock }) {
   });
   watch.check();
   return [
-    row({ ic: 'lock', title: 'Lock now', value: 'Locks every open Cashflow tab on this device.', popup: false, onClick: () => lock.lockNow() }),
+    row({ ic: 'lock', title: 'Lock now', value: 'Locks every open MICKEY tab on this device.', popup: false, onClick: () => lock.lockNow() }),
     h('div', { class: 'set-choice' }, h('div', { class: 'set-text' }, h('label', { class: 'set-title', for: id }, 'Lock automatically'),
-      h('span', { class: 'set-value' }, 'Cashflow also locks every time it’s opened or reloaded.')), select),
+      h('span', { class: 'set-value' }, 'MICKEY also locks every time it’s opened or reloaded.')), select),
     row({ ic: 'edit', title: 'Change PIN', onClick: () => openChange(lock, watch.check) }),
     row({ ic: 'close', title: 'Remove PIN', onClick: () => openRemove(lock, watch.check) }),
     waiting,
@@ -137,11 +137,11 @@ function pinSheet({ title, intro, fields, action, danger = false, checks = null,
 }
 
 function openSet(lock) {
-  if (!globalThis.crypto?.subtle) { toast('A PIN needs a secure (https) address. Open Cashflow over https to set one.'); return; }
+  if (!globalThis.crypto?.subtle) { toast('A PIN needs a secure (https) address. Open MICKEY over https to set one.'); return; }
   const n = newPin(true);
   pinSheet({
     title: 'Set a PIN', action: 'Set PIN', fields: n.fields,
-    intro: h('p', null, 'If you forget it, the only way back in is to erase Cashflow’s data on this device. Turn on sync or export a backup first.'),
+    intro: h('p', null, 'If you forget it, the only way back in is to erase everything MICKEY keeps on this device. Turn on sync or export a backup first.'),
     async run(err) {
       const pin = n.read(err);
       if (!pin) return null;
@@ -172,7 +172,7 @@ function openRemove(lock, onClose) {
   const cur = pinField('Current PIN', { autofocus: true });
   pinSheet({
     title: 'Remove PIN', action: 'Remove PIN', checks: lock.vault, onClose, danger: true, fields: [cur.field],
-    intro: h('p', null, 'Anyone using this device will be able to open Cashflow.'),
+    intro: h('p', null, 'Anyone using this device will be able to open MICKEY.'),
     async run(err) {
       if (!isPin(cur.input.value)) { err.show('Enter your current PIN', cur.input); return null; }
       const r = await lock.vault.remove(cur.input.value);

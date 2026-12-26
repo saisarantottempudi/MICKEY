@@ -1,0 +1,63 @@
+/* Launcher: the lock screen is the closed notebook; behind it, three of them on the desk. Each is the same
+   bottle-green cover with a cloth spine and a paper label. Uses the lock screen's cover tokens. */
+.launcher { max-width: 960px; margin: 0 auto; }
+.launcher-head { margin-bottom: var(--space-5); padding-top: var(--space-3); }
+.launcher-head h1 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); text-wrap: balance; letter-spacing: -0.02em; line-height: 1.15; }
+.launcher-head p { margin: var(--space-1) 0 0; }
+
+.books { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.book {
+  --spine: 22px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 136px;
+  padding: var(--space-4) var(--space-5) var(--space-4) calc(var(--spine) + var(--space-4));
+  border: 1px solid transparent; /* drawn in forced colours */
+  border-radius: 6px var(--radius) var(--radius) 6px;
+  background: linear-gradient(to right, var(--cover-key) var(--spine), var(--cover) var(--spine)) border-box;
+  color: var(--on-cover);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.book:active { transform: scale(0.985); }
+.book-label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 4px;
+  background: var(--on-cover); /* paper in both themes */
+  color: var(--cover);
+}
+.book-name { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+.book-status { font-size: 0.9375rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.book-icon { flex: none; color: var(--cover-muted); }
+
+@media (hover: hover) {
+  .book:hover { box-shadow: var(--shadow-lift); }
+}
+
+@media (min-width: 768px) {
+  .launcher-head { margin-bottom: var(--space-6); padding-top: 6vh; }
+  .launcher-head h1 { font-size: 2.5rem; }
+  .books { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+  .books > li { display: grid; }
+  .book {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    min-height: clamp(260px, 36vw, 372px);
+    padding: var(--space-6) var(--space-4) var(--space-5) calc(var(--spine) + var(--space-4));
+  }
+  .book-label { flex: none; min-height: 7rem; align-content: start; }
+  .book-icon { align-self: flex-end; }
+}
+
+/* Privacy, cookie and terms pages, and the links to them. */
+.legal { max-width: 68ch; margin: 0 auto; overflow-wrap: anywhere; }
+.legal h2 { font-size: 1.125rem; margin: var(--space-5) 0 var(--space-2); }
+.legal-links { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin-top: var(--space-6); }
+.legal-links a { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--muted); text-decoration: underline; }

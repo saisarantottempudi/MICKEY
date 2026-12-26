@@ -12,6 +12,7 @@ const base = () => {
   return {
     version: 1, exportedAt: '2027-01-10T10:00:00.000Z',
     accounts: d.accounts, entries: d.entries, rules: d.rules, goals: d.goals, habits: d.habits ?? [], habitLogs: d.habitLogs ?? [],
+    spaces: d.spaces, boards: d.boards, tasks: d.tasks,
     settings: [{ id: 'displayCurrency', value: 'GBP' }, { id: 'theme', value: 'dark' }],
   };
 };
@@ -28,15 +29,15 @@ test('validateBackup: demo-shaped backup is valid, counts are real record counts
   const r = validateBackup(JSON.stringify(b));
   assert.equal(r.ok, true, JSON.stringify(r.errors));
   assert.deepEqual(r.errors, []);
-  assert.deepEqual(r.counts, { accounts: b.accounts.length, entries: b.entries.length, rules: b.rules.length, goals: b.goals.length, habits: b.habits.length });
+  assert.deepEqual(r.counts, { accounts: b.accounts.length, entries: b.entries.length, rules: b.rules.length, goals: b.goals.length, habits: b.habits.length, spaces: 1, boards: 1, tasks: 5 });
 });
 
 test('validateBackup: not JSON, wrong version, missing arrays, non-object', () => {
-  rejects('not json', /isn’t a Cashflow backup/);
-  rejects('null', /isn’t a Cashflow backup/);
-  rejects(JSON.stringify({ version: 2, accounts: [], entries: [], rules: [], goals: [], settings: [] }), /isn’t a Cashflow backup/);
-  rejects(withChange((b) => { delete b.entries; }), /isn’t a Cashflow backup/);
-  rejects(withChange((b) => { b.goals = {}; }), /isn’t a Cashflow backup/);
+  rejects('not json', /isn’t a MICKEY backup/);
+  rejects('null', /isn’t a MICKEY backup/);
+  rejects(JSON.stringify({ version: 2, accounts: [], entries: [], rules: [], goals: [], settings: [] }), /isn’t a MICKEY backup/);
+  rejects(withChange((b) => { delete b.entries; }), /isn’t a MICKEY backup/);
+  rejects(withChange((b) => { b.goals = {}; }), /isn’t a MICKEY backup/);
 });
 
 test('validateBackup: ids must be unique non-empty strings per store', () => {
@@ -113,7 +114,7 @@ test('store.exportJson -> validateBackup ok; importJson rejects invalid files be
   const json = s.exportJson();
   const r = validateBackup(json);
   assert.equal(r.ok, true, JSON.stringify(r.errors));
-  assert.deepEqual(r.counts, { accounts: s.state.accounts.length, entries: s.state.entries.length, rules: s.state.rules.length, goals: s.state.goals.length, habits: (s.state.habits ?? []).length });
+  assert.deepEqual(r.counts, { accounts: s.state.accounts.length, entries: s.state.entries.length, rules: s.state.rules.length, goals: s.state.goals.length, habits: (s.state.habits ?? []).length, spaces: 1, boards: 1, tasks: 5 });
 
   const before = JSON.stringify(s.state);
   const bad = JSON.parse(json); bad.entries[0].amount = '100';

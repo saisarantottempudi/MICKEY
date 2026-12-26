@@ -66,7 +66,7 @@ await new Promise((r) => setTimeout(r, 400));
 
 const results = [];
 const ok = (name, pass, detail = '') => { results.push({ name, pass, detail }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`); };
-const ROUTES = ['#/home', '#/transactions', '#/accounts', '#/insights', '#/goals', '#/settings', '#/add', '#/add?mode=afford', '#/nope'];
+const ROUTES = ['#/', '#/home', '#/transactions', '#/accounts', '#/insights', '#/goals', '#/habits', '#/todos', '#/todos/demo-board', '#/settings', '#/add', '#/add?mode=afford', '#/nope'];
 
 const browser = await chromium.launch({ executablePath: exe });
 try {

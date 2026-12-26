@@ -11,6 +11,7 @@
 //     localStorage, never in the synced data. Tables are pulled parents first. A record that
 //     references something not (yet) on this device is kept as received, never dropped: money
 //     records are never silently lost, and the screens already tolerate a missing account.
+//     To-dos without a live board or space are hidden by the views, so info().orphans counts them.
 //   - Clock skew: every local edit is stamped max(clock, edited version + 1 ms) (js/store.js), so it
 //     is always newer than the version it replaces. The server caps updated_at at its own now + 5 min
 //     (FUTURE_CAP_MS) and compares against the stored value capped the same way. The client keeps the
@@ -33,8 +34,9 @@
 import { DEVICE_LOCAL_SETTINGS } from './models.js';
 import { SESSION_KEY, SyncError } from './supabase-lite.js';
 import { syncRecordProblems } from './backup-validate.js';
+import { countOrphans } from './todos.js';
 
-export const SYNC_TABLES = Object.freeze(['accounts', 'goals', 'rules', 'entries', 'settings', 'habits', 'habit_logs']); // pull + push order
+export const SYNC_TABLES = Object.freeze(['accounts', 'goals', 'rules', 'entries', 'settings', 'habits', 'habit_logs', 'spaces', 'boards', 'tasks']); // pull + push order
 // Server table <-> store name, where they differ (Postgres tables are snake_case).
 const STORE_OF = Object.freeze({ habit_logs: 'habitLogs' });
 const TABLE_OF = Object.freeze({ habitLogs: 'habit_logs' });
@@ -53,19 +55,19 @@ export const CURSOR_PREFIX = `${SYNC_KEY_PREFIX}cursor.`;
 export const OWNER_KEY = `${SYNC_KEY_PREFIX}owner`;
 /** Pull cursor key: one per backend origin and user, so a session or cursor never crosses backends. */
 export const cursorKey = (origin, uid) => `${CURSOR_PREFIX}${encodeURIComponent(origin ?? '')}|${uid}`;
-const COUNTED = ['accounts', 'entries', 'rules', 'goals', 'habits'];
+const COUNTED = ['accounts', 'entries', 'rules', 'goals', 'habits', 'spaces', 'boards', 'tasks'];
 const LOCAL_ONLY = new Set(DEVICE_LOCAL_SETTINGS);
 
 const MESSAGES = {
   network: 'Can’t reach the sync server. Your changes are saved here and will sync when it’s reachable.',
   session: 'Your sign-in has expired. Sign in again to keep syncing.',
-  server: 'The sync server had a problem. Cashflow will try again shortly.',
+  server: 'The sync server had a problem. MICKEY will try again shortly.',
   schema: 'Your Supabase project is missing tables this version needs. Run supabase/schema.sql again (new tables) in its SQL Editor.',
   auth: 'Email or password is wrong.',
-  stale: 'You signed in or out of sync in another Cashflow tab. Try again here if you still want to.',
+  stale: 'You signed in or out of sync in another MICKEY tab. Try again here if you still want to.',
 };
 /** User-facing text for a sync failure. Chosen by error code only, so no server text or secret leaks. */
-export const friendlyError = (e) => MESSAGES[e?.code] ?? 'Sync didn’t finish. Cashflow will try again shortly.';
+export const friendlyError = (e) => MESSAGES[e?.code] ?? 'Sync didn’t finish. MICKEY will try again shortly.';
 /** Notice for rows from the cloud that were refused as invalid. */
 export const ignoredMessage = (n) => (n === 1
   ? '1 record from the cloud was ignored because it looked invalid.'
@@ -87,8 +89,11 @@ export function fromRow(row) {
   if (!Number.isFinite(t) || Math.abs(t) > 8.64e15 || new Date(t).getUTCFullYear() > 9999) return null;
   const { deletedAt: _ignored, ...data } = row.data;
   const rec = { ...data, id: row.id, updatedAt: iso(t) };
-  const d = row.deleted_at ? Date.parse(row.deleted_at) : NaN;
-  if (Number.isFinite(d)) rec.deletedAt = iso(d);
+  if (row.deleted_at) {
+    const d = Date.parse(row.deleted_at);
+    if (!Number.isFinite(d)) return null; // a delete with an unreadable time must not come back as live
+    rec.deletedAt = iso(d);
+  }
   return rec;
 }
 
@@ -204,6 +209,7 @@ export function createSync(client, store, opts = {}) {
       status: status(), signedIn: signedIn(), pendingMerge, pendingForeign, online: isOnline(),
       email: signedIn() || pendingMerge ? session()?.email ?? null : null, lastSyncedAt: lastAt,
       lastError: error ?? (ignored ? ignoredMessage(ignored) : null), ignored,
+      orphans: countOrphans(store.state),
     };
   }
   function notify() {
@@ -265,8 +271,13 @@ export function createSync(client, store, opts = {}) {
     try {
       const eraseGen = await store.eraseGeneration();
       check(g);
-      if (kind !== 'push') await doPull(g, eraseGen);
-      if (kind !== 'pull') await doPush(g, eraseGen);
+      // A project whose schema.sql is from before an update lacks the newest tables. The others still sync
+      // both ways; then the status says what to run.
+      let missing = null;
+      const each = async (fn) => { try { await fn(); } catch (e) { if (e?.code !== 'schema') throw e; missing ??= e; } };
+      if (kind !== 'push') await doPull(g, eraseGen, each);
+      if (kind !== 'pull') await doPush(g, eraseGen, each);
+      if (missing) throw missing;
       check(g);
       phase = 'synced';
       error = null;
@@ -286,11 +297,12 @@ export function createSync(client, store, opts = {}) {
     }
   }
 
-  async function doPull(g, eraseGen) {
+  /** each(fn): runs the work for one table; a table the project doesn't have is noted, not fatal. */
+  async function doPull(g, eraseGen, each) {
     const uid = me.uid;
     const cur = readCursor(uid) ?? { tables: {} };
     const ignored = cur.ignored && typeof cur.ignored === 'object' ? cur.ignored : {};
-    for (const t of SYNC_TABLES) {
+    for (const t of SYNC_TABLES) await each(async () => {
       const c = cur.tables[t];
       const since = c ? iso(Date.parse(c) - OVERLAP_MS) : undefined;
       const rows = await client.select(t, { since, uid });
@@ -317,7 +329,7 @@ export function createSync(client, store, opts = {}) {
       if (max) cur.tables[t] = iso(max);
       cur.ignored = ignored;
       writeCursor(uid, cur);
-    }
+    });
   }
 
   /**
@@ -336,7 +348,7 @@ export function createSync(client, store, opts = {}) {
     writeCursor(uid, { ...cur, ignored });
   }
 
-  async function doPush(g, eraseGen) {
+  async function doPush(g, eraseGen, each) {
     const uid = me.uid;
     const ignoredRows = [];
     const pending = (await store.pending()).sort((a, b) => a.item.seq - b.item.seq);
@@ -353,7 +365,7 @@ export function createSync(client, store, opts = {}) {
     const ack = (list) => store.ackOutbox(list.map(({ id, seq }) => ({ id, seq })));
     if (stale.length) await ack(stale);
     let unconfirmed = 0;
-    for (const t of SYNC_TABLES) {
+    for (const t of SYNC_TABLES) await each(async () => {
       const list = byTable.get(t) ?? [];
       for (let i = 0; i < list.length; i += BATCH_SIZE) {
         const chunk = list.slice(i, i + BATCH_SIZE);
@@ -392,7 +404,7 @@ export function createSync(client, store, opts = {}) {
         check(g);
         if (acks.length) await ack(acks);
       }
-    }
+    });
     check(g);
     markIgnored(uid, ignoredRows);
     if (unconfirmed) throw serverProblem();

@@ -9,6 +9,14 @@ export const DEVICE_KEYS = Object.freeze({
 });
 
 export const BACKUP_MAX_AGE_DAYS = 30;
+export const IMPORT_MAX_BYTES = 20 * 1024 * 1024;
+
+/** Why a chosen file can't be imported, judged before it is read; null when it can. */
+export function importFileProblem({ name, size }) {
+  if (!/\.json$/i.test(name ?? '')) return 'Choose a MICKEY backup: a .json file.';
+  if (!(size <= IMPORT_MAX_BYTES)) return 'That file is too big to be a MICKEY backup (20 MB at most).';
+  return null;
+}
 export const SNOOZE_DAYS = 7;
 const DAY = 86400000;
 

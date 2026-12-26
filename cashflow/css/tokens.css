@@ -77,6 +77,15 @@
   --cover-muted: #bfd5cc;
   --cover-line: #84ab9c;
   --cover-alert: #f6c25b;
+  /* To-do spaces and labels (ids in js/todos.js TODO_COLORS): glyphs and text, also on their own 14% tint. */
+  --tone-green: #17604d;
+  --tone-blue: #1f5c96;
+  --tone-purple: #6a4a9c;
+  --tone-pink: #9c2f6b;
+  --tone-red: #a8322a;
+  --tone-orange: #8f4a12;
+  --tone-yellow: #745800;
+  --tone-grey: #4e615b;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -106,6 +115,14 @@
     --cover-muted: #a9c0b7;
     --cover-line: #6f9485;
     --cover-alert: #f2b84b;
+    --tone-green: #7ddbb8;
+    --tone-blue: #8fc3f2;
+    --tone-purple: #c4adf2;
+    --tone-pink: #f3a3cc;
+    --tone-red: #ff9a8c;
+    --tone-orange: #f3b183;
+    --tone-yellow: #e6c95e;
+    --tone-grey: #a9bcb5;
   }
 }
 
@@ -136,6 +153,14 @@
   --cover-muted: #bfd5cc;
   --cover-line: #84ab9c;
   --cover-alert: #f6c25b;
+  --tone-green: #17604d;
+  --tone-blue: #1f5c96;
+  --tone-purple: #6a4a9c;
+  --tone-pink: #9c2f6b;
+  --tone-red: #a8322a;
+  --tone-orange: #8f4a12;
+  --tone-yellow: #745800;
+  --tone-grey: #4e615b;
 }
 
 [data-theme="dark"] {
@@ -165,4 +190,12 @@
   --cover-muted: #a9c0b7;
   --cover-line: #6f9485;
   --cover-alert: #f2b84b;
+  --tone-green: #7ddbb8;
+  --tone-blue: #8fc3f2;
+  --tone-purple: #c4adf2;
+  --tone-pink: #f3a3cc;
+  --tone-red: #ff9a8c;
+  --tone-orange: #f3b183;
+  --tone-yellow: #e6c95e;
+  --tone-grey: #a9bcb5;
 }

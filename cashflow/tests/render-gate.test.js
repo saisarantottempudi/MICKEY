@@ -51,3 +51,19 @@ test('a failure is reported, never an unhandled rejection', async () => {
   const p = r.render(); r.loads[0].reject(new Error('boom')); await p;
   assert.deepEqual(r.errors, ['boom']);
 });
+
+test('a view that is busy (a drag) puts off redraws, not navigation, and gets a way to redraw later', async () => {
+  const commits = [];
+  let again = null;
+  const mod = { hold: (redraw) => { again = redraw; return busy; } };
+  let busy = true;
+  const render = createRenderGate({ route: () => 'todos', isLocked: () => false, loadView: async () => mod, commit: (name, _m, o) => commits.push([name, o]), onError: (e) => { throw e; } });
+  await render();
+  assert.deepEqual(commits, []);
+  busy = false;
+  await again();
+  assert.deepEqual(commits, [['todos', {}]]);
+  busy = true;
+  await render({ focus: true });
+  assert.equal(commits.length, 2);
+});

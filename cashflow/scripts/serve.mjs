@@ -26,7 +26,8 @@ createServer(async (req, res) => {
     if (file !== root.replace(/[\\/]$/, '') && !file.startsWith(root)) { res.writeHead(403).end('Forbidden'); return; }
     if (file.split(sep).some((p) => p.startsWith('.') && p.length > 1 && p !== '..')) { res.writeHead(404).end('Not found'); return; }
     if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html');
-    const body = await readFile(file);
+    let body = await readFile(file);
+    if (extname(file) === '.html') body = String(body).replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:* http://localhost:*");
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch {

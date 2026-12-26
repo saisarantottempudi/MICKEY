@@ -4,20 +4,24 @@
   VIEW CONTRACT (every screen follows this; later tasks too)
   ----------------------------------------------------------
   - A screen is a module `js/ui/<name>.js` that exports `render(ctx)` and returns an HTMLElement.
-  - ctx = { store, navigate(hash), today, previous, sync, syncConfig, lock }
+    It may also export `chrome(ctx)` -> {side, top}: its own navigation, shown beside <main> (side, 768px
+    and wider) and in the top bar (top, phones). Rebuilt with every render, like the view.
+  - ctx = { store, navigate(hash), today, previous, sync, syncConfig, feed, lock }
       store     the object from createStore(db); read `store.state`, call its mutations.
       navigate  navigate('#/accounts') changes route.
       today     today's local ISO date (YYYY-MM-DD), fixed for this render.
       previous  the hash shown before the current route in this session (e.g. '#/home'), or null
                 after a direct page load. Overlay routes (#/add) use it to go back on close.
       sync      the js/sync.js engine, or null when sync isn't configured (or still loading).
+      feed      the calendar link from js/calendar-feed.js, or null whenever sync is null.
       lock      the app PIN lock from js/ui/lock.js. Views are never rendered while it is locked.
       syncConfig resolveSyncConfig() result: {ok, ...} or {ok: false, reason: 'unset' | 'invalid'}.
   - render is called again from scratch on every store notification and on every hashchange, so
     views keep no state of their own beyond the DOM they return (keep transient UI state in module
     scope if it must survive a re-render, e.g. a dismissed banner).
   - Store arrays come back in arbitrary order: views sort explicitly (dates desc, names asc, ...).
-  - Routes: #/home #/add #/transactions #/accounts #/insights #/goals #/habits #/settings (default #/home).
+  - Routes: #/ (launcher, the default) #/home #/add #/transactions #/accounts #/insights #/goals #/settings
+    #/habits #/todos (#/todos/<boardId>?view=..., see parseTodosRoute). js/routes.js says which module owns a route; app.js picks the chrome from that.
     A query after the route is ignored by the router (e.g. #/add?mode=afford) and is for the view.
     The router loads a view with dynamic import only when its route is listed in VIEWS in app.js:
     add your route there when you ship the module. Unlisted routes show a quiet "Coming soon"
@@ -104,17 +108,24 @@ const ICONS = {
   filter: 'M4 6h16M7 12h10M10 18h4',
   transfer: 'M4 8h14l-3.5-3.5M20 16H6l3.5 3.5',
   down: 'M6 9l6 6 6-6',
+  up: 'M6 15l6-6 6 6',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  move: 'M4 5v14M20 5v14M8 12h8M13 8.5l3.5 3.5-3.5 3.5',
   backspace: 'M9 5.5h11v13H9L3.5 12zM12 9.5l5 5M17 9.5l-5 5',
+  archive: 'M4 5h16v4H4zM5.5 9v10h13V9M10 13h4',
+  todos: 'M4 6.5l1.5 1.5L8.5 5M4 16.5 5.5 18l3-3M12.5 6.5H20M12.5 16.5H20',
   habits: 'M4.5 5.5h15v14h-15zM4.5 9.5h15M8 13l1.5 1.5L12 12M8 17h.01M12 17h.01M16 17h.01M16 13.5h.01',
 };
 
-export function icon(name, { size = 24, label } = {}) {
-  const svg = h('svg', {
+export const icon = (name, opts) => lineIcon(ICONS[name] ?? ICONS.info, opts);
+
+/** One path drawn as a line icon in the shared style. Decorative unless a label is given. */
+export function lineIcon(d, { size = 24, label } = {}) {
+  return h('svg', {
     viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
     'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'icon',
     'aria-hidden': label ? null : 'true', role: label ? 'img' : null, 'aria-label': label ?? null,
-  }, h('path', { d: ICONS[name] ?? ICONS.info }));
-  return svg;
+  }, h('path', { d }));
 }
 
 // ---------------------------------------------------------------- money
@@ -245,7 +256,9 @@ let escapeWired = false;
 
 /**
  * Modal: bottom sheet on phones, centred dialog >= 768px. Returns close().
- * opts: { title, onClose, label } — title renders a header with a close button.
+ * opts: { title, onClose, label, guard } — title renders a header with a close button.
+ * guard(close): asked first when the USER closes it (Escape, backdrop, close button); return true to stay
+ * open (unsaved edits), and call close() later if they agree. A route change always closes.
  * Backdrop click and Esc close; focus is trapped and restored; body scroll is locked.
  */
 export function openSheet(content, opts = {}) {
@@ -261,10 +274,11 @@ export function openSheet(content, opts = {}) {
   h('div', { class: 'sheet-grip', 'aria-hidden': 'true' }),
   opts.title && h('div', { class: 'sheet-head' },
     h('h2', { id: titleId, class: 'sheet-title' }, opts.title),
-    h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onClick: () => close() }, icon('close'))),
+    h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onClick: () => ask() }, icon('close'))),
   h('div', { class: 'sheet-body' }, content));
   const root = h('div', { class: 'sheet-root' },
-    h('div', { class: 'sheet-scrim', onClick: () => close() }), panel);
+    h('div', { class: 'sheet-scrim', onClick: () => ask() }), panel);
+  const ask = () => { if (!closed && !opts.guard?.(close)) close(); };
 
   function onKey(e) {
     if (e.key !== 'Tab') return; // Escape: the document-level handler closes the topmost sheet
@@ -279,7 +293,7 @@ export function openSheet(content, opts = {}) {
   function close() {
     if (closed) return;
     closed = true;
-    sheets.remove(close);
+    sheets.remove(ask);
     root.removeEventListener('keydown', onKey);
     window.removeEventListener('hashchange', close);
     root.classList.remove('is-open');
@@ -300,7 +314,7 @@ export function openSheet(content, opts = {}) {
   window.addEventListener('hashchange', close); // route changes (incl. Back) close the sheet
   overlayHost().append(root);
   openCount++;
-  sheets.push(close);
+  sheets.push(ask);
   document.documentElement.classList.add('scroll-locked');
   // Focus moves in now (not on the next frame, which a hidden tab may never paint); the frame only animates.
   (panel.querySelector('[autofocus]') ?? panel.querySelector(FOCUSABLE) ?? panel).focus({ preventScroll: true });
@@ -362,4 +376,23 @@ export function toast(msg, { timeout, action, focusAction = false, returnTo = nu
   };
   if (focusAction) focusNow();
   return { focusAction: focusNow };
+}
+
+// ---------------------------------------------------------------- announcements
+let announcer;
+let sayTimer = 0;
+/** Put the empty live region on the page. Call it when drawing a view that announces: many screen readers
+ * skip a region that arrives with its text already in it. */
+export function readyAnnouncer() {
+  if (announcer && overlayHost().contains(announcer)) return;
+  announcer = h('div', { class: 'announcer visually-hidden', 'aria-live': 'assertive', 'aria-atomic': 'true' });
+  overlayHost().append(announcer);
+}
+/** Say something to screen readers only (e.g. where a dragged card is). The latest message wins; the same
+ * one again is read again, because the text is cleared first and set in a later task. */
+export function announce(msg) {
+  readyAnnouncer();
+  clearTimeout(sayTimer);
+  announcer.textContent = '';
+  sayTimer = setTimeout(() => { announcer.textContent = msg; }, 50);
 }

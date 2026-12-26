@@ -6,9 +6,8 @@ import { uid, errorLine, LAST_KEY } from './entry-sheet-parts.js';
 import { THEME_KEY } from './theme.js';
 import { SETUP_STEPS } from '../sync-config.js';
 import { friendlyError } from '../sync.js';
+import { mergeCounts as counts } from '../settings-logic.js';
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const counts = (c) => `${plural(c.accounts, 'account')}, ${plural(c.entries, 'entry', 'entries')}, ${plural(c.rules, 'repeating item')}, ${plural(c.goals, 'goal')} and ${plural(c.habits ?? 0, 'habit')}`;
 let lastMerge = null; // {local, remote} while a merge question is open (survives re-renders)
 
 function when(iso) {
@@ -39,7 +38,7 @@ function setupSteps(open = false) {
     h('div', { class: 'sync-setup-body' },
       h('p', null, 'Sync is optional and uses your own free Supabase project. Only you can sign in, and each device keeps working offline. One-time setup:'),
       h('ol', null, SETUP_STEPS.map((s) => h('li', null, s))),
-      h('p', { class: 'muted' }, 'The anon public key is meant to be public: your data is protected by Row Level Security and your password, which you type here and Cashflow never stores.'),
+      h('p', { class: 'muted' }, 'The anon public key is meant to be public: your data is protected by Row Level Security and your password, which you type here and MICKEY never stores.'),
       h('p', { class: 'muted' }, 'Sign-in is stored in this browser under this site’s address. For best isolation, use a custom domain for this app.')));
 }
 
@@ -55,7 +54,7 @@ export function syncSection({ sync, syncConfig }) {
           ? 'js/config.js holds a service_role or secret key. That key must never be in the app: remove it from the repository now, rotate it in Supabase (Project Settings → API), and use the anon public key instead. Sync stays off until then.'
           : invalid
           ? 'The sync settings in js/config.js aren’t valid. The address must look like https://your-project.supabase.co, with its anon public key. Nothing is sent until that’s fixed.'
-          : 'Cashflow works fully on this device. To use it on your other devices too, set up sync below.',
+          : 'MICKEY works fully on this device. To use it on your other devices too, set up sync below.',
         tone: invalid ? 'warning' : null,
       }),
       setupSteps(),
@@ -102,7 +101,7 @@ export function syncSection({ sync, syncConfig }) {
         if (!navigator.onLine) { toast('You’re offline. Changes will sync when you’re back online.'); return; }
         await sync.syncNow();
         const s = sync.info();
-        toast(s.status === 'synced' ? (s.lastError ?? 'Everything is in sync') : (s.lastError ?? 'Sync didn’t finish. Cashflow will try again.'));
+        toast(s.status === 'synced' ? (s.lastError ?? 'Everything is in sync') : (s.lastError ?? 'Sync didn’t finish. MICKEY will try again.'));
       },
     }),
     actionRow({
@@ -155,9 +154,10 @@ export function openSignInSheet(sync) {
       else toast(sync.info().status === 'error' ? (sync.lastError() ?? 'Signed in, but the first sync didn’t finish.') : 'Signed in. This device is in sync.');
     },
   },
-  h('p', { class: 'field-help' }, 'Sign in with the user you created in your Supabase project. Cashflow keeps a sign-in token on this device, never your password.'),
+  h('p', { class: 'field-help' }, 'Sign in with the user you created in your Supabase project. MICKEY keeps a sign-in token on this device, never your password.'),
   h('div', { class: 'field' }, h('label', { class: 'field-label', for: ids.email }, 'Email'), email),
   h('div', { class: 'field' }, h('label', { class: 'field-label', for: ids.pw }, 'Password'), pw),
+  h('p', { class: 'field-help' }, 'Signing in sends your records and email address to that project. ', h('a', { href: '#/privacy' }, 'Read the privacy policy'), '.'),
   h('div', { class: 'form-foot' }, err.box, btn));
   close = openSheet(form, { title: 'Sign in to sync', onClose: () => { pw.value = ''; } });
   return close;
@@ -179,7 +179,7 @@ export function openMergeSheet(sync, { local, remote, foreign = false }) {
     if (choice === 'merge') {
       try {
         await sync.confirmMerge();
-        toast(sync.info().status === 'synced' ? 'Merged. This device is in sync.' : (sync.lastError() ?? 'Merging didn’t finish. Cashflow will try again.'));
+        toast(sync.info().status === 'synced' ? 'Merged. This device is in sync.' : (sync.lastError() ?? 'Merging didn’t finish. MICKEY will try again.'));
       } catch (e) {
         console.warn('merge failed', e?.code ?? e?.name);
         // stale: another tab switched the signed-in user; that session is theirs, so don't sign it out.
@@ -191,7 +191,7 @@ export function openMergeSheet(sync, { local, remote, foreign = false }) {
       try {
         await sync.confirmEraseFirst();
         for (const k of [LAST_KEY, THEME_KEY]) { try { localStorage.removeItem(k); } catch { /* blocked: fine */ } }
-        toast(sync.info().status === 'synced' ? 'This device was erased and now shows this account’s data.' : (sync.lastError() ?? 'Erased. The first sync didn’t finish; Cashflow will try again.'));
+        toast(sync.info().status === 'synced' ? 'This device was erased and now shows this account’s data.' : (sync.lastError() ?? 'Erased. The first sync didn’t finish; MICKEY will try again.'));
       } catch (e) {
         if (e?.code === 'stale') { toast(friendlyError(e)); return; }
         toast('Couldn’t erase this device. Nothing was synced.');

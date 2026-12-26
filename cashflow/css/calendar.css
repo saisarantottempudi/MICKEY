@@ -1,0 +1,96 @@
+/*
+  To-dos, the calendar: the same diary page as Today, a month at a time. Hairlines rule the days, today is
+  the filled disc, tasks are small slips with the square spine of the board's. Late and done are written on
+  the slip; the colour and the line through the title only repeat it.
+*/
+.cal { position: relative; } /* holds the screen-reader-only text inside */
+.cal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.cal-title { flex: 1 1 auto; margin: 0; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.cal-nav { display: flex; align-items: center; }
+.cal-nav .icon { stroke-width: 2.25; }
+.cal-nav .is-prev .icon { transform: rotate(180deg); }
+.cal-none { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
+.cal-none p { margin: 0; }
+
+/* ---------------------------------------------------------------- month */
+.cal-heads, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-heads { position: relative; border-bottom: 2px solid var(--field-border); color: var(--muted); font-size: 0.875rem; font-weight: 600; }
+.cal-heads > div { position: relative; padding: var(--space-1) var(--space-2); }
+.cal-week { border-bottom: 1px solid var(--border); }
+.cal-cell { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; min-height: 104px; padding: var(--space-1) var(--space-1) var(--space-2); cursor: pointer; }
+.cal-cell + .cal-cell { border-left: 1px solid var(--border); }
+.cal-cell:hover { background: var(--surface-2); }
+.cal-cell:focus-visible, .cal-chip:focus-visible, .cal-more:focus-visible, .cal-line:focus-visible, .cal-day-add:focus-visible { outline-offset: -3px; }
+.cal-num { display: grid; flex: none; place-items: center; width: 32px; height: 32px; color: var(--text); font-family: var(--font-figures); font-size: 1.125rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.is-outside .cal-num { color: var(--muted); font-size: 0.9375rem; }
+.is-today .cal-num { border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 600; }
+.cal-more { width: 100%; min-width: 0; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--accent); font-size: 0.8125rem; font-weight: 650; text-align: left; white-space: nowrap; }
+.cal-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- a slip: words first, then as much of the title as two lines hold */
+.task-open.cal-chip {
+  width: 100%; min-width: 0; min-height: var(--tap); gap: 0; padding: 2px var(--space-1) 2px 6px; overflow: hidden;
+  border: 1px solid var(--border); border-left: 3px solid var(--field-border); border-radius: 2px 8px 8px 2px; background: var(--surface);
+  font-size: 0.8125rem; line-height: 1.25;
+}
+.task-open.cal-chip:hover { border-color: var(--field-border); }
+.cal-chip .task-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; }
+.cal-when { display: flex; flex-wrap: wrap; column-gap: var(--space-1); color: var(--muted); font-size: 0.75rem; font-weight: 650; line-height: 1.35; }
+.cal-time { font-family: var(--font-figures); font-variant-numeric: tabular-nums; }
+.task-open.is-late .cal-flag { color: var(--danger); }
+.task-open.cal-chip.is-late { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
+.cal .is-done .task-title, .cal-sheet .is-done .task-title { color: var(--muted); text-decoration: line-through; }
+
+/* ---------------------------------------------------------------- week (phones), and the sheet of one day */
+.cal-days, .cal-lines, .cal-strip { margin: 0; padding: 0; list-style: none; }
+.cal-day { padding: var(--space-1) 0; border-top: 1px solid var(--border); }
+.cal-day:first-child { border-top: 2px solid var(--field-border); }
+.cal-day h3 { margin: 0; }
+.cal-day-add { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--tap); padding: 0 var(--space-2) 0 0; border: 0; border-radius: var(--radius-sm); background: transparent; font-weight: 600; text-align: left; }
+.cal-day-add:hover { background: var(--surface-2); }
+.cal-day-add .icon { margin-left: auto; color: var(--accent); }
+.cal-day-add .cal-num { width: 40px; font-size: 1.5rem; font-weight: 400; }
+.is-today .cal-day-add .cal-num { width: 36px; height: 36px; margin: 0 2px; font-size: 1.125rem; font-weight: 600; }
+.cal-word { color: var(--muted); font-size: 0.9375rem; }
+.cal-day .cal-lines { padding-left: 48px; }
+.task-open.cal-line { width: 100%; min-height: 48px; padding: var(--space-2); border-radius: var(--radius-sm); }
+.task-open.cal-line:hover { background: var(--surface-2); }
+.cal-line .cal-when { font-size: 0.8125rem; }
+.cal-sheet { display: grid; gap: var(--space-4); }
+
+/* ---------------------------------------------------------------- no date */
+.cal-undated { margin-top: var(--space-5); }
+.cal-undated h3 { margin: 0 0 var(--space-2); }
+.cal-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-2); }
+.cal-strip .cal-chip { height: 100%; }
+
+/* ---------------------------------------------------------------- the file */
+.cal-file { display: grid; gap: var(--space-4); }
+.cal-file p { margin: 0; }
+.cal-notes { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-weight: 600; }
+.cal-notes input { flex: none; width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.cal-file .cal-warn { display: flex; gap: var(--space-2); color: var(--warning); font-size: 0.9375rem; }
+
+/* ---------------------------------------------------------------- the link (Settings > Calendar) */
+.cal-link:focus { outline: none; }
+.cal-link > * + * { border-top: 1px solid var(--border); }
+.cal-link .set-row { width: 100%; }
+.cal-link > .cal-link-notes { padding: var(--space-2) var(--space-4) var(--space-4); }
+.cal-link-notes .cal-warn { display: flex; gap: var(--space-2); margin: 0; color: var(--warning); font-size: 0.9375rem; }
+.cal-link .set-note p { margin: 0; color: var(--text); font-weight: 600; }
+.cal-link .set-note ul { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding-left: 1.4em; }
+.link-field { font-family: ui-monospace, Menlo, monospace; font-size: 1rem; text-overflow: ellipsis; }
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  /* Days are about 64px wide beside the sidebar: "Overdue" has to fit whole. */
+  .cal-cell { padding-inline: 2px; }
+  .cal-cell .task-open.cal-chip { padding: 2px 2px 2px 4px; }
+  .cal-cell .cal-when { font-size: 0.6875rem; }
+}
+@media (max-width: 767px) {
+  .cal-title { flex-basis: 100%; }
+  .cal-nav { flex: 1; }
+}
+@media (forced-colors: active) {
+  .cal-cell[aria-current="date"], .cal-day-add[aria-current="date"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}

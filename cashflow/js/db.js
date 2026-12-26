@@ -1,9 +1,9 @@
 // Thin IndexedDB wrapper. No app logic: just open, put, getAll, remove, clear, putMany.
 // meta: device bookkeeping that is never synced or exported (e.g. eraseGen, see js/store.js).
-export const STORES = ['accounts', 'entries', 'rules', 'goals', 'settings', 'outbox', 'meta', 'habits', 'habitLogs'];
-// 2: + meta. 3: + habits, habitLogs. Upgrades are additive only: missing stores are created and
+export const STORES = ['accounts', 'entries', 'rules', 'goals', 'settings', 'outbox', 'meta', 'habits', 'habitLogs', 'spaces', 'boards', 'tasks'];
+// 2: + meta. 3: + habits, habitLogs. 4: + spaces, boards, tasks. Upgrades are additive only: missing stores are created and
 // nothing that exists is touched, so any older database opens with all of its data.
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 /**
  * Open (and if needed upgrade) the database.
