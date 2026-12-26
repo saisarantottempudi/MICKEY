@@ -5,6 +5,8 @@ import { homeViewModel, forecastTableRows } from './home-vm.js';
 import { openAfford } from './afford.js';
 import { backupBanner } from './backup-export.js';
 import { homeHabits } from './home-habits.js';
+import { overviewViewModel } from './overview-vm.js';
+import { payInstalment } from './account-detail.js';
 import { formatMoney } from '../format.js';
 import { convert, FALLBACK_RATES } from '../fx.js';
 
@@ -39,18 +41,36 @@ export function render(ctx) {
     header(ctx, cur, state.settings.theme ?? 'system'),
     hasDemo && !demoBannerDismissed && demoBanner(store),
     !vm.isEmpty && backupBanner(ctx),
-    vm.isEmpty ? emptyState(store, navigate) : [
-      h('div', { class: 'home-grid' },
-        h('div', { class: 'home-main' },
-          hero(vm, rates, today),
-          safe(vm, today, navigate, store),
-          forecast(vm, cur)),
-        h('div', { class: 'home-side' },
-          homeHabits(store, today),
-          owed(vm, cur),
-          goal(vm, navigate))),
-    ]);
+    vm.isEmpty ? emptyState(store, navigate) : dashboard(ctx, vm, rates));
   return root;
+}
+
+function dashboard({ store, navigate, today }, vm, rates) {
+  const cur = vm.currency;
+  const more = overviewViewModel(store.state, vm, today);
+  return h('div', { class: 'dash' },
+    headline(vm, more, rates, today),
+    safe(vm, today, navigate, store),
+    upcoming(store, more.upcoming, cur),
+    forecast(vm, cur),
+    spent(more.where, cur),
+    goal(vm, navigate),
+    latest(more.latest),
+    homeHabits(store, today));
+}
+
+/** One plain sentence: what today allows, what is due next, and the net worth under it. */
+function headline(vm, more, rates, today) {
+  const { amount, payday } = more.perDay;
+  const next = more.upcoming[0];
+  return h('div', { class: 'headline' },
+    h('p', { class: 'headline-main' }, amount > 0
+      ? `You can spend ${formatMoney(amount, vm.currency)} a day.`
+      : 'Nothing spare to spend right now.'),
+    h('p', { class: 'headline-note' },
+      `${payday ? `Until pay on ${shortDate(payday)}` : 'Over the next 30 days'}.`,
+      next ? ` Next: ${next.name}, ${relativeDue(next.days).toLowerCase()}.` : ''),
+    hero(vm, rates, today));
 }
 
 function header({ store, today }, cur, theme) {
@@ -226,20 +246,47 @@ function forecast(vm, cur) {
           h('td', { class: 'num money' }, formatMoney(r.balance, cur))))))));
 }
 
-function owed(vm, cur) {
-  const total = vm.owed.reduce((s, o) => s + o.amount, 0);
-  return h('section', { class: 'panel owed', 'aria-labelledby': 'owed-title' },
-    h('div', { class: 'section-head' },
-      h('h2', { id: 'owed-title' }, 'What I owe'),
-      vm.owed.length > 0 && h('p', { class: 'section-meta money' }, formatMoney(total, cur))),
-    vm.owed.length === 0
-      ? h('p', { class: 'muted panel-empty' }, 'Nothing due. Card balances and pay-later instalments show up here.')
-      : h('ul', { class: 'owed-list' }, vm.owed.map((o) => h('li', { class: ['owed-item', o.urgency === 'soon' && 'is-soon', o.daysUntil < 0 && 'is-overdue'] },
-        h('span', { class: 'owed-mark', 'aria-hidden': 'true' }),
-        h('div', { class: 'owed-text' },
-          h('span', { class: 'owed-name' }, o.accountName),
-          h('span', { class: 'owed-when' }, relativeDue(o.daysUntil), h('span', { class: 'muted' }, `, ${shortDate(o.dueDate)}`))),
-        h('span', { class: 'owed-amount money' }, formatMoney(o.amount, cur))))));
+const card = (name, title, meta, ...body) => h('section', { class: ['panel', name], 'aria-labelledby': `${name}-title` },
+  h('div', { class: 'section-head' }, h('h2', { id: `${name}-title` }, title), meta), ...body);
+
+function upcoming(store, bills, cur) {
+  return card('upcoming', 'Coming up', null,
+    bills.length === 0
+      ? h('p', { class: 'muted panel-empty' }, 'Nothing due in the next 30 days.')
+      : h('ul', { class: 'owed-list' }, bills.map((b) => h('li', {
+        class: ['owed-item', b.days <= 7 && 'is-soon', b.days < 0 && 'is-overdue'], dataset: { motion: `bill-${b.key}` },
+      },
+      h('span', { class: 'owed-mark', 'aria-hidden': 'true' }),
+      h('div', { class: 'owed-text' },
+        h('span', { class: 'owed-name' }, b.name),
+        h('span', { class: 'owed-when' }, relativeDue(b.days), h('span', { class: 'muted' }, `, ${shortDate(b.date)}`))),
+      h('div', { class: 'owed-end' },
+        h('span', { class: 'owed-amount money' }, formatMoney(b.amount, cur)),
+        b.payAccountId && h('button', {
+          type: 'button', class: 'btn btn-small', 'aria-haspopup': 'dialog', 'aria-label': `Pay ${b.name}`,
+          onClick: () => payInstalment(store, b.payAccountId),
+        }, 'Pay'))))));
+}
+
+function spent(where, cur) {
+  const top = where.items[0]?.amount || 1;
+  return card('spent', 'Where it went', where.total > 0 && h('p', { class: 'section-meta money' }, formatMoney(where.total, cur)),
+    where.items.length === 0
+      ? h('p', { class: 'muted panel-empty' }, 'Nothing spent yet this month.')
+      : h('ul', { class: 'spent-list' }, where.items.map((c) => h('li', { dataset: { motion: `spent-${c.categoryId}` } },
+        h('a', { class: 'spent-row', href: '#/insights' },
+          h('span', { class: 'spent-name' }, c.label),
+          h('span', { class: 'money' }, formatMoney(c.amount, cur)),
+          h('span', { class: 'spent-bar', 'aria-hidden': 'true' }, h('span', { style: { width: `${Math.round((c.amount / top) * 100)}%` } })))))));
+}
+
+function latest(rows) {
+  return card('latest', 'Latest', h('a', { class: 'panel-link', href: '#/transactions' }, 'View all'),
+    rows.length === 0
+      ? h('p', { class: 'muted panel-empty' }, 'No entries yet.')
+      : h('ul', { class: 'latest-list' }, rows.map((r) => h('li', { dataset: { motion: `latest-${r.id}` } },
+        h('span', { class: 'latest-text' }, h('span', { class: 'latest-title' }, r.title), h('span', { class: 'muted' }, shortDate(r.date))),
+        h('span', { class: ['money', `tone-${r.kind}`] }, r.amountDisplay)))));
 }
 
 /** Progress ring (decorative; callers give the text). Also used by the Goals screen. */

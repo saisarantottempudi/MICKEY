@@ -286,25 +286,55 @@
 .empty-note { font-size: 0.875rem; margin: 0; }
 
 @media (min-width: 768px) {
-  .home-side { grid-template-columns: 1fr 1fr; gap: var(--space-5); align-items: start; }
-  .chart-plot { height: 200px; }
+  .chart-plot { height: 180px; }
 }
 
 @media (min-width: 1024px) {
-  .home-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
-    gap: var(--space-7);
-    align-items: start;
-  }
-  .home-side { grid-template-columns: 1fr; padding-top: var(--space-2); }
   .empty { grid-template-columns: minmax(0, 1fr) minmax(320px, 0.9fr); gap: var(--space-7); align-items: center; padding-top: var(--space-6); }
   .empty-preview { order: 2; }
-  .chart-plot { height: 220px; }
-  .page-head { margin-bottom: var(--space-6); }
+  .page-head { margin-bottom: var(--space-5); }
   /* The sidebar carries the brand on desk; the date becomes the visible title, h1 stays for AT. */
   .page-title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .page-date { color: var(--text); font-size: 1.375rem; font-weight: 700; letter-spacing: -0.01em; }
+}
+
+/* Overview cards. Phone: one column in reading order. */
+.dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.dash > section { min-width: 0; margin: 0; padding: var(--space-4); border: 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+.headline-main { margin: 0; font-size: clamp(1.75rem, 6vw, 2.25rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+.headline-note { margin: var(--space-2) 0 var(--space-4); color: var(--accent); font-weight: 550; }
+.headline .hero { margin: 0; }
+.headline .hero-figure { font-size: clamp(2rem, 8vw, 2.5rem); }
+
+/* Safe to spend is the one filled card. */
+.dash > .safe { grid-template-columns: minmax(0, 1fr); background: var(--hero); color: var(--on-hero); }
+.safe .label, .safe .safe-help, .safe .safe-figure, .safe .safe-figure.is-zero { color: var(--on-hero); }
+.safe .safe-figure { font-size: 3rem; }
+.safe .btn { background: var(--hero-soft); border-color: transparent; color: var(--on-hero); }
+.safe .btn-primary { background: var(--on-hero); color: var(--hero); }
+.safe :focus-visible { outline-color: var(--on-hero); }
+
+.owed-end { display: flex; align-items: center; gap: var(--space-3); }
+.spent-list, .latest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.spent-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); min-height: var(--tap); align-content: center; color: inherit; text-decoration: none; border-radius: var(--radius-sm); }
+.spent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spent-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--surface-2); }
+.spent-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.latest-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-height: var(--tap); }
+.latest-text { display: grid; min-width: 0; font-size: 0.9375rem; }
+.latest-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 768px) {
+  .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .headline, .dash > .forecast { grid-column: 1 / -1; }
+}
+@media (min-width: 1200px) {
+  .dash { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row dense; gap: var(--space-5); }
+  .headline { grid-column: span 2; }
+  .dash > .forecast { grid-column: 2 / -1; }
+  .dash > .spent { grid-column: 1; grid-row: span 2; }
+  .dash > .latest { grid-column: 2; grid-row: span 2; }
+  .dash > .goal, .dash > .goal ~ section:not(.latest) { grid-column: 3; }
 }
 
 /* Backup reminder: calm (accent tint); amber only when the last backup is old. */

@@ -3,7 +3,7 @@
 // the source of truth is the synced `theme` setting.
 export const THEME_KEY = 'cashflow.theme';
 // Must match --bg in css/tokens.css (light, dark).
-const THEME_COLOR = { light: '#f1f4f2', dark: '#0c1714' };
+const THEME_COLOR = { light: '#f5f2fb', dark: '#090d16' };
 
 export function applyTheme(theme) {
   const el = document.documentElement;

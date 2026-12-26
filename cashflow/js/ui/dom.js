@@ -70,6 +70,8 @@ export function h(tag, props, ...children) {
 // ---------------------------------------------------------------- icons
 // 24x24, 1.75 stroke, currentColor. Keep the set small.
 const ICONS = {
+  timer: 'M12 8v5l3 2M9 3h6M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
+  document: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
   home: 'M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z',
   activity: 'M4 6h16M4 12h10M4 18h7',
   plus: 'M12 5v14M5 12h14',

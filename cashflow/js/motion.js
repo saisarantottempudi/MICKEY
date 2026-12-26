@@ -7,7 +7,7 @@ const MOVE_MS = 260;
 const KEYED = '[data-motion], [data-task], tr[id^="task-"]';
 const FIGURES = '.hero-figure, .safe-figure, .acc-total, .ins-figure, .detail-figure, .book-status';
 const CARDS = '.book, .acc-item, .goal-card, .habit-card, .task-card, .txn-item, .todo-row, .rule-row';
-const POINTABLE = '.panel, .book, .task-card, .habit-card, .goal-card';
+const POINTABLE = '.panel, .forecast, .task-card, .habit-card, .goal-card';
 const MAGNETS = '.btn-primary, .book, .tab-add';
 const ORDER = ['launcher', 'home', 'transactions', 'accounts', 'insights', 'goals', 'add', 'habits', 'todos', 'settings', 'privacy', 'cookies', 'terms'];
 const DASH = 'M7.5 12.5L12 12.5L16.5 12.5';

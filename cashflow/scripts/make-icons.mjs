@@ -13,8 +13,8 @@ import { dirname, join } from 'node:path';
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'icons');
 mkdirSync(out, { recursive: true });
 
-const GREEN = [23, 96, 77];     // --accent  #17604d
-const MIST = [241, 244, 242];   // --bg      #f1f4f2
+const GREEN = [91, 31, 168];     // --accent  #17604d
+const MIST = [239, 234, 250];   // --bg      #f1f4f2
 const MARIGOLD = [232, 163, 23]; // --marigold #e8a317
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {

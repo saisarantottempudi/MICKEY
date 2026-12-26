@@ -1,27 +1,12 @@
 /*
-  Design direction: "Bottle green & marigold"
+  Design direction: one violet hue
   ------------------------------------------------------------------
-  A calm, private money notebook for someone living between India and
-  the UK. Not a trading dashboard, not a spreadsheet.
-
-  Colour  Cool mist paper (#F1F4F2) and deep bottle-green ink (#0F2A24),
-          with one accent, bottle green (#17604D). Marigold (#E8A317) is
-          the single attention colour: it marks the lowest forecast
-          point, the buffer zone and anything due within a week. Brick
-          (#A8322A) is reserved for "below zero". Dark mode is forest
-          night (#0C1714) with soft jade (#7DDBB8), never neon.
-  Type    System stack only (offline, no web fonts). Figures use the
-          rounded system face (SF Pro Rounded on Apple) in a light
-          weight with tight tracking and tabular numerals; the currency
-          sign and minor units are set smaller and muted so the whole
-          amount reads at a glance. Labels are sentence case, never
-          tracked capitals.
-  Layout  The hero figure and the 90-day forecast sit directly on the
-          paper, left aligned, as one "horizon". Only grouped lists
-          (what I owe, the goal) get a surface. Phone: single column,
-          tab bar. Desk: sidebar + two columns.
-  Motion  150-200ms ease-out on state changes only (press, sheet, toast,
-          ring fill). Reduced motion = none.
+  Every surface, ink and fill is a shade of violet; the dark page is the chosen near-black (#090d16).
+  Amber still marks what is due soon and brick what is overdue: they carry meaning, always beside words.
+  Type    System stack only; figures in the rounded face with tabular numerals.
+  Layout  Overview cards: one column on a phone, up to three on a wide screen. Safe to spend is the
+          one filled card (--hero).
+  Motion  see css/motion.css and js/motion.js. Reduced motion = none.
 */
 :root {
   color-scheme: light dark;
@@ -51,31 +36,30 @@
   --tabbar-h: 64px;
   --content-max: 1120px;
 
-  --bg: #f1f4f2;
+  --bg: #f5f2fb;
   --surface: #ffffff;
-  --surface-2: #e6ece9;   /* pressed / segmented track */
-  --raised: #ffffff;      /* selected segment */
-  --text: #0f2a24;        /* 13.8:1 on --bg */
-  --muted: #4e615b;       /* 6.6:1 on --surface, 6.0:1 on --bg */
-  --border: #d5ddd9;
-  --field-border: #78877f; /* form-control boundaries: 3.4:1 on --bg, 3.8:1 on white */
-  --accent: #17604d;      /* 7.5:1 on white, 6.7:1 on --bg */
-  --accent-soft: rgb(23 96 77 / 10%);
-  --on-accent: #ffffff;   /* 7.5:1 on --accent */
+  --surface-2: #ece6f7;
+  --raised: #ffffff;
+  --text: #1c1130;
+  --muted: #584e6d;
+  --border: #ded6ed;
+  --field-border: #83769b;
+  --accent: #6d22cc;
+  --accent-soft: rgb(109 34 204 / 10%);
+  --on-accent: #ffffff;
   --positive: #1a6f3f;    /* 6.3:1 on white, 4.5+ on its own 14% tint */
   --warning: #8a5a00;     /* text-safe marigold, 5.9:1 on white */
   --marigold: #e8a317;    /* decorative marks only, never text */
   --marigold-soft: rgb(232 163 23 / 16%);
   --danger: #a8322a;      /* 6.7:1 on white */
-  --shadow: 0 1px 2px rgb(15 42 36 / 6%), 0 8px 24px rgb(15 42 36 / 6%);
-  --shadow-lift: 0 2px 6px rgb(15 42 36 / 10%), 0 18px 48px rgb(15 42 36 / 16%);
-  --scrim: rgb(15 42 36 / 40%);
-  /* Lock screen and background cover: the closed notebook, bottle green in both themes. */
-  --cover: #134a3c;
-  --cover-key: #1d5a4a;
-  --on-cover: #f3f8f5;
-  --cover-muted: #bfd5cc;
-  --cover-line: #84ab9c;
+  --shadow: 0 1px 2px rgb(40 16 80 / 6%), 0 8px 24px rgb(40 16 80 / 6%);
+  --shadow-lift: 0 2px 6px rgb(40 16 80 / 10%), 0 18px 48px rgb(40 16 80 / 16%);
+  --scrim: rgb(28 17 48 / 40%);
+  --cover: #3d1673;
+  --cover-key: #522399;
+  --on-cover: #f7f3ff;
+  --cover-muted: #d8c9f2;
+  --cover-line: #a78bd6;
   --cover-alert: #f6c25b;
   /* To-do spaces and labels (ids in js/todos.js TODO_COLORS): glyphs and text, also on their own 14% tint. */
   --tone-green: #17604d;
@@ -86,34 +70,37 @@
   --tone-orange: #8f4a12;
   --tone-yellow: #745800;
   --tone-grey: #4e615b;
+  --hero: #5b1fa8;
+  --on-hero: #ffffff;
+  --hero-soft: rgb(255 255 255 / 14%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0c1714;
-    --surface: #13221e;
-    --surface-2: #1c2f2a;
-    --raised: #2e4a42;
-    --text: #e7f0ec;      /* 15.7:1 on --bg */
-    --muted: #9db2aa;     /* 7.4:1 on --surface */
-    --border: #243a34;
-    --field-border: #668178; /* 4.3:1 on --bg, 3.9:1 on --surface */
-    --accent: #7ddbb8;    /* 10:1 on --surface */
-    --accent-soft: rgb(125 219 184 / 12%);
-    --on-accent: #062019; /* 10.3:1 on --accent */
+    --bg: #090d16;
+    --surface: #171127;
+    --surface-2: #221939;
+    --raised: #3a2b5e;
+    --text: #efeafa;
+    --muted: #b0a5c8;
+    --border: #2d2348;
+    --field-border: #7b6d9d;
+    --accent: #c9a5ff;
+    --accent-soft: rgb(201 165 255 / 12%);
+    --on-accent: #1c0a38;
     --positive: #6ed69a;
     --warning: #f2b84b;   /* 9.2:1 on --surface */
     --marigold: #f2b84b;
     --marigold-soft: rgb(242 184 75 / 16%);
     --danger: #ff8a7a;    /* 7.2:1 on --surface */
-    --shadow: 0 1px 2px rgb(2 16 12 / 45%);
-    --shadow-lift: 0 2px 8px rgb(2 16 12 / 45%), 0 24px 56px rgb(2 16 12 / 55%);
+    --shadow: 0 1px 2px rgb(12 4 30 / 45%);
+    --shadow-lift: 0 2px 8px rgb(12 4 30 / 45%), 0 24px 56px rgb(12 4 30 / 55%);
     --scrim: rgb(0 0 0 / 55%);
-    --cover: #0f2a23;
-    --cover-key: #1a3b32;
-    --on-cover: #e7f0ec;
-    --cover-muted: #a9c0b7;
-    --cover-line: #6f9485;
+    --cover: #1c1330;
+    --cover-key: #2a1a4a;
+    --on-cover: #efeafa;
+    --cover-muted: #bcaedb;
+    --cover-line: #8a74b8;
     --cover-alert: #f2b84b;
     --tone-green: #7ddbb8;
     --tone-blue: #8fc3f2;
@@ -123,35 +110,38 @@
     --tone-orange: #f3b183;
     --tone-yellow: #e6c95e;
     --tone-grey: #a9bcb5;
-  }
+  --hero: #5b1fa8;
+  --on-hero: #ffffff;
+  --hero-soft: rgb(255 255 255 / 14%);
+}
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f1f4f2;
+  --bg: #f5f2fb;
   --surface: #ffffff;
-  --surface-2: #e6ece9;
+  --surface-2: #ece6f7;
   --raised: #ffffff;
-  --text: #0f2a24;
-  --muted: #4e615b;
-  --border: #d5ddd9;
-  --field-border: #78877f;
-  --accent: #17604d;
-  --accent-soft: rgb(23 96 77 / 10%);
+  --text: #1c1130;
+  --muted: #584e6d;
+  --border: #ded6ed;
+  --field-border: #83769b;
+  --accent: #6d22cc;
+  --accent-soft: rgb(109 34 204 / 10%);
   --on-accent: #ffffff;
   --positive: #1a6f3f;
   --warning: #8a5a00;
   --marigold: #e8a317;
   --marigold-soft: rgb(232 163 23 / 16%);
   --danger: #a8322a;
-  --shadow: 0 1px 2px rgb(15 42 36 / 6%), 0 8px 24px rgb(15 42 36 / 6%);
-  --shadow-lift: 0 2px 6px rgb(15 42 36 / 10%), 0 18px 48px rgb(15 42 36 / 16%);
-  --scrim: rgb(15 42 36 / 40%);
-  --cover: #134a3c;
-  --cover-key: #1d5a4a;
-  --on-cover: #f3f8f5;
-  --cover-muted: #bfd5cc;
-  --cover-line: #84ab9c;
+  --shadow: 0 1px 2px rgb(40 16 80 / 6%), 0 8px 24px rgb(40 16 80 / 6%);
+  --shadow-lift: 0 2px 6px rgb(40 16 80 / 10%), 0 18px 48px rgb(40 16 80 / 16%);
+  --scrim: rgb(28 17 48 / 40%);
+  --cover: #3d1673;
+  --cover-key: #522399;
+  --on-cover: #f7f3ff;
+  --cover-muted: #d8c9f2;
+  --cover-line: #a78bd6;
   --cover-alert: #f6c25b;
   --tone-green: #17604d;
   --tone-blue: #1f5c96;
@@ -161,34 +151,37 @@
   --tone-orange: #8f4a12;
   --tone-yellow: #745800;
   --tone-grey: #4e615b;
+  --hero: #5b1fa8;
+  --on-hero: #ffffff;
+  --hero-soft: rgb(255 255 255 / 14%);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0c1714;
-  --surface: #13221e;
-  --surface-2: #1c2f2a;
-  --raised: #2e4a42;
-  --text: #e7f0ec;
-  --muted: #9db2aa;
-  --border: #243a34;
-  --field-border: #668178;
-  --accent: #7ddbb8;
-  --accent-soft: rgb(125 219 184 / 12%);
-  --on-accent: #062019;
+  --bg: #090d16;
+  --surface: #171127;
+  --surface-2: #221939;
+  --raised: #3a2b5e;
+  --text: #efeafa;
+  --muted: #b0a5c8;
+  --border: #2d2348;
+  --field-border: #7b6d9d;
+  --accent: #c9a5ff;
+  --accent-soft: rgb(201 165 255 / 12%);
+  --on-accent: #1c0a38;
   --positive: #6ed69a;
   --warning: #f2b84b;
   --marigold: #f2b84b;
   --marigold-soft: rgb(242 184 75 / 16%);
   --danger: #ff8a7a;
-  --shadow: 0 1px 2px rgb(2 16 12 / 45%);
-  --shadow-lift: 0 2px 8px rgb(2 16 12 / 45%), 0 24px 56px rgb(2 16 12 / 55%);
+  --shadow: 0 1px 2px rgb(12 4 30 / 45%);
+  --shadow-lift: 0 2px 8px rgb(12 4 30 / 45%), 0 24px 56px rgb(12 4 30 / 55%);
   --scrim: rgb(0 0 0 / 55%);
-  --cover: #0f2a23;
-  --cover-key: #1a3b32;
-  --on-cover: #e7f0ec;
-  --cover-muted: #a9c0b7;
-  --cover-line: #6f9485;
+  --cover: #1c1330;
+  --cover-key: #2a1a4a;
+  --on-cover: #efeafa;
+  --cover-muted: #bcaedb;
+  --cover-line: #8a74b8;
   --cover-alert: #f2b84b;
   --tone-green: #7ddbb8;
   --tone-blue: #8fc3f2;
@@ -198,4 +191,7 @@
   --tone-orange: #f3b183;
   --tone-yellow: #e6c95e;
   --tone-grey: #a9bcb5;
+  --hero: #5b1fa8;
+  --on-hero: #ffffff;
+  --hero-soft: rgb(255 255 255 / 14%);
 }

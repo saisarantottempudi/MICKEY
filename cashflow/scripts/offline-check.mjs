@@ -99,7 +99,9 @@ try {
     const s = await page.evaluate(() => ({
       h1: document.querySelector('main h1')?.textContent ?? '',
       sheet: document.querySelector('.sheet-title')?.textContent ?? '',
-      broken: /Something went wrong|coming soon/i.test(document.querySelector('main')?.textContent ?? ''),
+      // The start page's two not-yet-built tiles say "Coming soon" on purpose; a screen that does is broken.
+      broken: /Something went wrong/i.test(document.querySelector('main')?.textContent ?? '')
+        || /coming soon/i.test([...document.querySelectorAll('main > :not(.launcher)')].map((e) => e.textContent).join(' ')),
     }));
     ok(`offline ${r}`, Boolean(s.h1) && !s.broken, `h1 "${s.h1}"${s.sheet ? `, sheet "${s.sheet}"` : ''}`);
     if (s.sheet) { await page.keyboard.press('Escape'); await page.waitForTimeout(300); }

@@ -23,13 +23,8 @@
 
 /* Light under the mouse. */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .panel:hover, .task-card:hover, .habit-card:hover, .goal-card:hover {
+  .dash > section:not(.safe):hover, .panel:not(.dash > section):hover, .task-card:hover, .habit-card:hover, .goal-card:hover {
     background-image: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), var(--accent-soft) 0%, color-mix(in srgb, var(--accent-soft) 74%, transparent) 20%, color-mix(in srgb, var(--accent-soft) 38%, transparent) 40%, color-mix(in srgb, var(--accent-soft) 10%, transparent) 56%, transparent 70%);
-  }
-  .book:hover {
-    background:
-      radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--on-cover) 14%, transparent) 0%, color-mix(in srgb, var(--on-cover) 10%, transparent) 20%, color-mix(in srgb, var(--on-cover) 5%, transparent) 42%, transparent 70%),
-      linear-gradient(to right, var(--cover-key) var(--spine), var(--cover) var(--spine)) border-box;
   }
 }
 
