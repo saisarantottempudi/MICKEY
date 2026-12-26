@@ -54,11 +54,9 @@ test('security: the calendar link logs refusals without the address, and slows a
     const deps = { lookupFeed: async () => null, loadTasks: async () => { throw new Error('unused'); }, now: () => '' };
     const req = () => new Request('https://x.example/f?t=SECRETTOKEN');
     assert.equal((await handle(req(), deps)).status, 404);
-    let looked = 0;
-    const res = await handle(req(), { ...deps, allow: () => false, lookupFeed: async () => { looked += 1; return null; } });
+    const res = await handle(req(), { ...deps, allow: () => false });
     assert.equal(res.status, 429);
     assert.equal(res.headers.get('retry-after'), '60');
-    assert.equal(looked, 0, 'a refused caller never reaches the database');
   } finally { console.warn = real; }
   assert.deepEqual(logged, ['calendar-feed: refused a link that does not work', 'calendar-feed: too many requests']);
 });
@@ -91,4 +89,15 @@ test('security: one working link is limited too, before the tasks are read', asy
     now: () => '2026-05-20T00:00:00.000Z', allowFeed: () => false,
   });
   assert.deepEqual([res.status, loads], [429, 0]);
+});
+
+test('security: strangers flooding the address limit can’t lock out a working link', async () => {
+  const token = 'A'.repeat(43);
+  const hash = createHash('sha256').update(token).digest('hex');
+  const res = await handle(new Request(`https://x.example/f?t=${token}`), {
+    lookupFeed: async () => ({ user_id: 'u', token_hash: hash, include_notes: false }),
+    loadTasks: async () => ({ tasks: [], boards: [], spaces: [] }),
+    now: () => '2026-05-20T00:00:00.000Z', allow: () => false,
+  });
+  assert.equal(res.status, 200);
 });

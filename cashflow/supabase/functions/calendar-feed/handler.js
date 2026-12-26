@@ -65,8 +65,6 @@ const tooMany = () => {
 export async function handle(request, { lookupFeed, loadTasks, now, allow = () => true, allowFeed = () => true }) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return plain(405, 'Method not allowed.\n', { Allow: METHODS });
   const answer = (res) => (request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res);
-  // Earlier entries are whatever the caller claims; the last one is added by the proxy in front of us.
-  if (!allow(request.headers.get('x-forwarded-for')?.split(',').pop().trim() || 'unknown')) return answer(tooMany());
   try {
     const given = new URL(request.url).searchParams.getAll('t');
     const token = given.length === 1 ? given[0] : '';
@@ -74,6 +72,9 @@ export async function handle(request, { lookupFeed, loadTasks, now, allow = () =
     const feed = await lookupFeed(hash);
     const known = sameHash(feed?.token_hash, hash);
     if (!known || !TOKEN.test(token)) {
+      // The address limit applies to failures only: it may be a proxy that many callers share (unverified),
+      // and strangers must not be able to lock the owner out of a working link. Earlier entries are claims.
+      if (!allow(request.headers.get('x-forwarded-for')?.split(',').pop().trim() || 'unknown')) return answer(tooMany());
       console.warn('calendar-feed: refused a link that does not work');
       return answer(plain(404, 'Not found.\n'));
     }
