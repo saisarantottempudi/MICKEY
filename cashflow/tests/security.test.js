@@ -111,6 +111,10 @@ test('publish rules: no screen-height jumps, and the focus ring is never switche
   for (const f of ['base', 'sheet', 'entry', 'lock', 'launcher', 'calendar']) {
     const css = read(`css/${f}.css`);
     assert.doesNotMatch(css, /\d(dvh|vh)\b/, f);
-    for (const rule of css.match(/[^{}]*\{[^}]*outline:\s*(none|0)[^}]*\}/g) ?? []) assert.match(rule, /:not\(:focus-visible\)/, `${f}: ${rule.trim()}`);
+    // One agreed exception: the page area itself (not a control), where the ring showed as lines down the page.
+    for (const rule of css.match(/[^{}]*\{[^}]*outline:\s*(none|0)[^}]*\}/g) ?? []) {
+      if (/(^|\*\/)\s*main\.main:focus\s*\{/.test(rule.trim())) continue;
+      assert.match(rule, /:not\(:focus-visible\)/, `${f}: ${rule.trim()}`);
+    }
   }
 });

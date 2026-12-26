@@ -126,7 +126,9 @@ input, select, textarea {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
-.main:focus:not(:focus-visible) { outline: none; }
+/* <main> takes focus on every screen change so screen readers start there. It is the page area, not a control,
+   and Safari drew that focus as two lines down the page, so it alone has no ring. */
+main.main:focus { outline: none; }
 
 /* Segmented control (radio group). The selected pill is drawn inside a 44px hit area. */
 .segmented {
