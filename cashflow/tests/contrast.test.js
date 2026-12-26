@@ -104,6 +104,7 @@ for (const [name, t] of Object.entries(THEMES)) {
       check(`on-cover focus ring/${bn} (UI 3:1)`, c('on-cover'), b, 3);
     }
     check('cover-muted/cover (name, links)', c('cover-muted'), c('cover'), 4.5);
+    check('on-hero/hero (the filled card)', c('on-hero'), c('hero'), 4.5);
     check('cover-alert/cover (wrong PIN, wait)', c('cover-alert'), c('cover'), 4.5);
     check('cover-line/cover (empty dots, key outline, UI 3:1)', c('cover-line'), c('cover'), 3);
   });

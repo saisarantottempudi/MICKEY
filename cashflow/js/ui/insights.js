@@ -57,7 +57,7 @@ function rerender(ctx) {
 function summary(vm, cur, label, today) {
   const end = vm.range.to < today ? vm.range.to : today;
   const rate = vm.savingsRate;
-  return h('section', { class: 'ins-summary', 'aria-labelledby': 'ins-spent' },
+  return h('section', { class: 'ins-summary hero-card', 'aria-labelledby': 'ins-spent' },
     h('p', { id: 'ins-spent', class: 'label' }, `Spent, ${label.toLowerCase()}`),
     h('p', { class: 'ins-figure' }, money(vm.total, cur)),
     h('p', { class: 'ins-range' }, rangeText({ from: vm.range.from, to: end })),

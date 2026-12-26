@@ -24,6 +24,7 @@ export function render(ctx) {
   return h('div', { class: 'habits' },
     head,
     activeCount === 0 && h('p', { class: 'muted' }, 'All your habits are archived.'),
+    todayCard(vm.cards.filter((c) => !c.archived && c.stats.doneToday !== 'off')),
     h('ul', { class: 'habit-list' }, vm.cards.map((c) => {
       const li = card(c, store, today);
       li.hidden = c.archived && !showArchived;
@@ -40,6 +41,16 @@ export function render(ctx) {
         },
       }, 'Show archived habits', h('span', { class: 'muted' }, ` (${vm.archivedCount})`))),
     h('p', { class: 'ins-foot' }, 'Money habits count themselves from what you record, at today’s exchange rate. Streaks skip rest days, and today only counts against you once it’s over.'));
+}
+
+// Today at a glance, counted the same way as the Home card so the two never disagree.
+function todayCard(items) {
+  if (!items.length) return null;
+  const done = items.filter((i) => i.status.tone === 'done').length;
+  return h('section', { class: 'hero-card habit-today', 'aria-label': 'Today' },
+    h('p', { class: 'hero-label' }, 'Today’s habits'),
+    h('p', { class: 'hero-number' }, `${done} of ${items.length} done`),
+    h('p', { class: 'hero-words' }, done === items.length ? 'All done for today.' : `${items.length - done} still to go.`));
 }
 
 /**

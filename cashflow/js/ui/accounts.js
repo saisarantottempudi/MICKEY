@@ -35,7 +35,7 @@ export function render(ctx) {
     ? ` Includes ${vm.hiddenCount} hidden account${vm.hiddenCount > 1 ? 's' : ''}.` : '';
   return h('div', { class: 'accounts' },
     head,
-    h('section', { class: 'acc-summary', 'aria-labelledby': 'acc-nw' },
+    h('section', { class: 'acc-summary hero-card', 'aria-labelledby': 'acc-nw' },
       h('p', { id: 'acc-nw', class: 'label' }, 'Net worth'),
       h('p', { class: ['acc-total', vm.total < 0 && 'is-negative'] }, money(vm.total, cur)),
       h('p', { class: 'acc-total-note' }, `Balances as of today, in ${cur === 'INR' ? 'rupees' : 'pounds'}.${hiddenNote}`)),

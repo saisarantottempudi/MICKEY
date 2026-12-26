@@ -74,8 +74,9 @@ export function render(ctx) {
   if (!store.state.entries.length) return h('div', { class: 'txn' }, head, emptyState(store));
   const root = h('div', { class: 'txn' },
     head,
-    h('div', { class: 'search-row' }, h('span', { class: 'search-icon', 'aria-hidden': 'true' }, icon('search', { size: 20 })), search),
-    filterHost,
+    h('div', { class: 'txn-side' },
+      h('div', { class: 'search-row' }, h('span', { class: 'search-icon', 'aria-hidden': 'true' }, icon('search', { size: 20 })), search),
+      filterHost),
     listHost);
   paintAll();
   // A re-render rebuilds the field: keep the caret at the end if it had focus.
