@@ -50,9 +50,11 @@ async function readAll(table, userId) {
 }
 
 const allow = createLimiter({ max: 60, windowMs: 60000 });
+const allowFeed = createLimiter({ max: 30, windowMs: 60000 });
 
 Deno.serve((request) => handle(request, {
   allow,
+  allowFeed,
   lookupFeed: async (hash) => (await read('calendar_feeds', { select: 'user_id,token_hash,include_notes', token_hash: `eq.${hash}`, limit: '1' }))[0] ?? null,
   loadTasks: async (userId) => {
     const [tasks, boards, spaces] = await Promise.all(['tasks', 'boards', 'spaces'].map((t) => readAll(t, userId)));

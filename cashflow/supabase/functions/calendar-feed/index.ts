@@ -204,13 +204,14 @@ const byId = (rows) => new Map(rows.map(recordOf).map((rec) => [rec.id, rec]));
  * allow(caller) -> false once a caller passes max requests in a window. Held in memory, so each running
  * copy of the function counts on its own: it slows a flood, it isn't an exact limit.
  */
-function createLimiter({ max, windowMs, now = Date.now }) {
+function createLimiter({ max, windowMs, now = Date.now, size = 1000 }) {
   const seen = new Map();
   return (caller) => {
     const t = now();
     let entry = seen.get(caller);
     if (!entry || t - entry.from >= windowMs) {
-      if (seen.size >= 1000) seen.clear();
+      seen.delete(caller); // re-added last, so the first key is always the oldest window
+      if (seen.size >= size) seen.delete(seen.keys().next().value);
       entry = { from: t, count: 0 };
       seen.set(caller, entry);
     }
@@ -219,18 +220,20 @@ function createLimiter({ max, windowMs, now = Date.now }) {
   };
 }
 
+const tooMany = () => {
+  console.warn('calendar-feed: too many requests');
+  return plain(429, 'Too many requests.\n', { 'Retry-After': '60' });
+};
+
 /**
  * lookupFeed(hash) -> {user_id, token_hash, include_notes} or null; loadTasks(userId) -> {tasks, boards,
  * spaces}, that user's database rows; now() -> timestamp. Never throws.
  */
-async function handle(request, { lookupFeed, loadTasks, now, allow = () => true }) {
+async function handle(request, { lookupFeed, loadTasks, now, allow = () => true, allowFeed = () => true }) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return plain(405, 'Method not allowed.\n', { Allow: METHODS });
   const answer = (res) => (request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res);
-  // The first forwarded address is the caller's own claim; good enough to slow a flood.
-  if (!allow(request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown')) {
-    console.warn('calendar-feed: too many requests');
-    return answer(plain(429, 'Too many requests.\n', { 'Retry-After': '60' }));
-  }
+  // Earlier entries are whatever the caller claims; the last one is added by the proxy in front of us.
+  if (!allow(request.headers.get('x-forwarded-for')?.split(',').pop().trim() || 'unknown')) return answer(tooMany());
   try {
     const given = new URL(request.url).searchParams.getAll('t');
     const token = given.length === 1 ? given[0] : '';
@@ -241,6 +244,7 @@ async function handle(request, { lookupFeed, loadTasks, now, allow = () => true 
       console.warn('calendar-feed: refused a link that does not work');
       return answer(plain(404, 'Not found.\n'));
     }
+    if (!allowFeed(hash)) return answer(tooMany());
     const { tasks, boards, spaces } = await loadTasks(feed.user_id);
     const body = buildIcs({
       tasks: tasks.map(recordOf), boardsById: byId(boards), spacesById: byId(spaces), nowIso: now(),
@@ -304,9 +308,11 @@ async function readAll(table, userId) {
 }
 
 const allow = createLimiter({ max: 60, windowMs: 60000 });
+const allowFeed = createLimiter({ max: 30, windowMs: 60000 });
 
 Deno.serve((request) => handle(request, {
   allow,
+  allowFeed,
   lookupFeed: async (hash) => (await read('calendar_feeds', { select: 'user_id,token_hash,include_notes', token_hash: `eq.${hash}`, limit: '1' }))[0] ?? null,
   loadTasks: async (userId) => {
     const [tasks, boards, spaces] = await Promise.all(['tasks', 'boards', 'spaces'].map((t) => readAll(t, userId)));

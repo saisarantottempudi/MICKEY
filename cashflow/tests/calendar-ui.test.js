@@ -283,7 +283,10 @@ test('closing the share sheet keeps the file sheet open and claims nothing', asy
       assert.equal(all('.sheet').length, 0);
       assert.match(toastText(), /Calendar file ready/);
     });
-  } finally { Object.defineProperty(globalThis, 'navigator', real); }
+  } finally {
+    // Node 20 has no navigator of its own, so there may be nothing to put back.
+    if (real) Object.defineProperty(globalThis, 'navigator', real); else delete globalThis.navigator;
+  }
 });
 
 test('saveIcs: shares where the browser can (home-screen apps ignore downloads), else downloads', async () => {

@@ -62,3 +62,33 @@ test('security: the calendar link logs refusals without the address, and slows a
   } finally { console.warn = real; }
   assert.deepEqual(logged, ['calendar-feed: refused a link that does not work', 'calendar-feed: too many requests']);
 });
+
+test('security: a caller can’t dodge the limit by claiming another address', async () => {
+  const seenBy = [];
+  const deps = { lookupFeed: async () => null, loadTasks: async () => null, now: () => '', allow: (c) => { seenBy.push(c); return false; } };
+  for (const forged of ['1.1.1.1', '2.2.2.2']) {
+    await handle(new Request('https://x.example/f?t=a', { headers: { 'x-forwarded-for': `${forged}, 9.9.9.9` } }), deps);
+  }
+  assert.deepEqual(seenBy, ['9.9.9.9', '9.9.9.9']);
+});
+
+test('security: filling the limiter drops the oldest caller only', () => {
+  const allow = createLimiter({ max: 1, windowMs: 1000, now: () => 0, size: 2 });
+  assert.equal(allow('a'), true);
+  assert.equal(allow('b'), true);
+  assert.equal(allow('c'), true);
+  assert.equal(allow('b'), false, 'still counted');
+  assert.equal(allow('c'), false, 'still counted');
+});
+
+test('security: one working link is limited too, before the tasks are read', async () => {
+  const token = 'A'.repeat(43);
+  const hash = createHash('sha256').update(token).digest('hex');
+  let loads = 0;
+  const res = await handle(new Request(`https://x.example/f?t=${token}`), {
+    lookupFeed: async () => ({ user_id: 'u', token_hash: hash, include_notes: false }),
+    loadTasks: async () => { loads += 1; return { tasks: [], boards: [], spaces: [] }; },
+    now: () => '2026-05-20T00:00:00.000Z', allowFeed: () => false,
+  });
+  assert.deepEqual([res.status, loads], [429, 0]);
+});

@@ -12,7 +12,8 @@ const { openSheet, toast, setOverlayHost } = await import('../js/ui/dom.js');
 const inBody = (n) => document.body.contains(n);
 const key = (k) => window.dispatchEvent(ev('keydown', { key: k }));
 const wrap = (sel) => document.querySelector(sel);
-const until = async (ok) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setImmediate(r)); assert.ok(ok(), 'timed out'); };
+// Waits on the real clock: a count of turns runs out too soon on a slow machine.
+const until = async (ok) => { const end = performance.now() + 5000; while (!ok() && performance.now() < end) await new Promise((r) => setImmediate(r)); assert.ok(ok(), 'timed out'); };
 const seen = (state) => { document.visibilityState = state; document.dispatchEvent(ev('visibilitychange')); };
 
 beforeEach(async () => {
